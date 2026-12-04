@@ -1,0 +1,23 @@
+# Antigravity agent skills (local tooling)
+.agents/
+
+# Dependencies & builds
+node_modules/
+dist/
+build/
+coverage/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# SQLite runtime database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
