@@ -32,10 +32,10 @@
   - [x] Initialize Spec Kit in `Bum-boxes-platform` with Antigravity (`agy`) integration
   - [x] Ratify initial Engineering Constitution (`v1.0.0`)
   - [x] Amend Constitution to `v2.0.0` (Modern Microservices in single repo, states `ordered → paid → created → shipped`, Shift-Left Unit/Contract API/Integration/UI testing gate)
-  - [ ] *(Next)* Remove temporary Sync Impact Report HTML comment from `constitution.md` and add `.agents/` to `.gitignore`
-  - [ ] *(Next)* Commit clean baseline on a feature branch (`chore/init-speckit`) and merge to `main`
+  - [x] Remove temporary Sync Impact Report HTML comment from `constitution.md` and add `.agents/` to `.gitignore`
+  - [x] Commit clean baseline on a feature branch (`chore/init-speckit`) and merge to `main`
 - [ ] **Phase 2: Specification & Planning**
-  - [ ] Run `/speckit-specify` for Core Box Ordering & Order Tracking
+  - [ ] *(Next)* Run `/speckit-specify` for Core Box Ordering & Order Tracking
   - [ ] Review user stories & acceptance criteria from a QA perspective
   - [ ] Run `/speckit-plan` to design microservices, API contracts, isolated SQLite schemas, and Vite frontend structure
   - [ ] Run `/speckit-tasks` to break the plan into testable tasks
@@ -71,17 +71,16 @@
 - **Spec Kit Flags:** `--ignore-agent-tools` bypasses local `agy` CLI detection when using the Antigravity desktop app; `--integration agy` registers skills in `.agents/skills/`.
 - **Antigravity App vs. IDE:** The standalone Antigravity App is the Agent Manager (chat + project switcher); **Antigravity IDE** (or VS Code) provides the traditional file explorer and code editor for browsing files side-by-side.
 - **Why `v1.0.0` → `v2.0.0` (MAJOR bump):** Switching from a monolithic `/backend` to microservices with database-per-service isolation and redefining the canonical order states are backward-incompatible architectural/contract changes under Semantic Versioning.
+- **Ignoring Already-Tracked Folders in Git:** Adding `.agents/` to `.gitignore` only ignores *untracked* files. Because `.agents/` was already committed earlier, running `git rm -r --cached .agents` removes it from Git tracking while keeping the local files intact on disk so Antigravity skills continue working.
 
 ---
 
 ## 4. Immediate Next Steps (Start Here in Antigravity)
 
-1. **Clean up & Git Baseline:**
-   - Review the Sync Impact Report in `.specify/memory/constitution.md`, then remove the temporary HTML comment before committing.
-   - Add `.agents/` to `.gitignore`.
-   - Commit on branch `chore/init-speckit` and merge to `main`.
-2. **Move to Step 2 (`/speckit-specify`):**
-   - Define the core Custom Box Ordering & Order Tracking user journeys (Browse/Configure Box, Submit Order, Pay/Create/Ship lifecycle, Track Order).
+1. **Move to Phase 2 (`/speckit-specify`):**
+   - Define the core Custom Box Ordering & Order Tracking user journeys (Browse/Configure Box, Submit Order, `ordered → paid → created → shipped` lifecycle, Track Order).
+2. **Review Acceptance Criteria (QA Lens):**
+   - Check edge cases, validation rules, and microservice boundaries before running `/speckit-plan`.
 
 ---
 

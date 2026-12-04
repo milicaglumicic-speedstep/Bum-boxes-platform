@@ -1,21 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: 1.0.0 → 2.0.0 (MAJOR: architectural shift to microservices, redefined order states, expanded shift-left testing gate)
-- Modified principles:
-  - I. Strict Monorepo Separation → I. Modern Microservices Architecture (Single Repository)
-  - II. API Validation & Contract Consistency (updated to apply across all microservices)
-  - III. Explicit Order State Integrity (states redefined: pending/in_production/shipped → ordered/paid/created/shipped)
-  - IV. Automated Testing Gate (NON-NEGOTIABLE) → IV. Shift-Left Automated Testing Gate (NON-NEGOTIABLE) (expanded to mandate Unit, Contract API, Integration, and UI tests)
-  - V. Modular Code & Spec-Driven Git Workflow (unchanged)
-- Modified sections:
-  - Technology Stack & Architecture Constraints (updated layout to /services/<service-name>, /frontend, /tests and updated SQLite CHECK constraint)
-  - Development Workflow & Quality Gates (updated Definition of Done for microservices, new states, and full shift-left testing pyramid)
-  - Governance (updated compliance review checklist)
-- Added sections: None
-- Removed sections: None
-- Follow-up TODOs: None
--->
-
 # bum-boxes-platform Constitution
 
 ## Core Principles
