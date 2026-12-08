@@ -34,17 +34,18 @@
   - [x] Amend Constitution to `v2.0.0` (Modern Microservices in single repo, states `ordered → paid → created → shipped`, Shift-Left Unit/Contract API/Integration/UI testing gate)
   - [x] Remove temporary Sync Impact Report HTML comment from `constitution.md` and add `.agents/` to `.gitignore`
   - [x] Commit clean baseline on a feature branch (`chore/init-speckit`) and merge to `main`
-- [ ] **Phase 2: Specification & Planning**
-  - [ ] *(Next)* Run `/speckit-specify` for Core Box Ordering & Order Tracking
-  - [ ] Review user stories & acceptance criteria from a QA perspective
-  - [ ] Run `/speckit-plan` to design microservices, API contracts, isolated SQLite schemas, and Vite frontend structure
-  - [ ] Run `/speckit-tasks` to break the plan into testable tasks
-- [ ] **Phase 3: Implementation & Shift-Left Automated Testing Gate**
-  - [ ] Run `/speckit-implement` step by step
-  - [ ] Verify Unit, Contract API (`200`/`201`/`400`/`404`), and Integration tests
-  - [ ] Verify automated UI tests (configure box, submit order, track order)
+- [x] **Phase 2: Specification & Planning**
+  - [x] Run `/speckit-specify` for Core Box Ordering & Order Tracking (`specs/001-bum-boxes-mvp/spec.md`)
+  - [x] Review user stories & acceptance criteria from a QA perspective (`/speckit-analyze`)
+  - [x] Run `/speckit-plan` to design 4 microservices, API contracts (`openapi.yaml`), isolated SQLite schemas (`data-model.md`), and Vite frontend structure
+  - [x] Run `/speckit-tasks` to break the plan into 58 testable tasks (`tasks.md`)
+- [x] **Phase 3: Implementation & Shift-Left Automated Testing Gate**
+  - [x] Install Node.js 20+ LTS (`v26.14.0`) and scaffold workspaces
+  - [x] Complete `/speckit-implement` (`58/58` tasks) and pass all 4 shift-left test layers (`39/39` tests green)
+  - [x] Resolve pre-commit QA audit findings (`.gitignore` `.agents/` + `/api/staff/orders*` contract tests) and commit focused history on `001-bum-boxes-mvp`
 - [ ] **Phase 4: Polish, Review & CI/CD**
-  - [ ] Final QA pass and documentation update
+  - [ ] *(Next)* Open Pull Request from `001-bum-boxes-mvp` to `main`, review, and merge
+  - [ ] Add GitHub Actions CI pipeline for automated 4-layer test gate on PRs
 
 ---
 
@@ -77,20 +78,48 @@
 
 ## 4. Immediate Next Steps (Start Here in Antigravity)
 
-1. **Move to Phase 2 (`/speckit-specify`):**
-   - Define the core Custom Box Ordering & Order Tracking user journeys (Browse/Configure Box, Submit Order, `ordered → paid → created → shipped` lifecycle, Track Order).
-2. **Review Acceptance Criteria (QA Lens):**
-   - Check edge cases, validation rules, and microservice boundaries before running `/speckit-plan`.
+1. **Phase 4 — PR Review & Merge (`001-bum-boxes-mvp` → `main`):**
+   - Review the focused commit history on `001-bum-boxes-mvp` and merge into `main` (or push to GitHub and open a Pull Request).
+2. **Optional Next Enhancement:**
+   - Add a GitHub Actions CI workflow to automatically run `npm run test:unit`, `test:contract`, `test:integration`, and `test:ui` on every PR.
+   - Start the next feature spec (`/speckit-specify`) for post-MVP enhancements (e.g., Punch Rođendanska Torta, email notifications, or live Stripe keys).
 
 ---
 
-## 5. Upcoming Chapters (To Be Filled by Antigravity)
+## 5. Chapters 2–4 (Living Progress Log)
 
-### Chapter 2: Feature Specification (`/speckit-specify`)
-- *Pending — Antigravity to summarize user journeys, acceptance criteria, and edge cases here once ratified.*
+### Chapter 2: Feature Specification (`/speckit-specify`) — Completed
+- **Artifact:** `specs/001-bum-boxes-mvp/spec.md` (branch `001-bum-boxes-mvp`).
+- **MVP Scope:** Single-product **BUM Kutija** custom box ordering and fulfillment tracking in Serbian (RSD rounded to nearest 50 RSD), replacing legacy WhatsApp ordering with online checkout and sandbox card payment.
+- **4 User Stories:**
+  - **US1 (P1):** Explore brand showcase & configure a custom BUM Kutija (5 steps: size preset or `6–30 cm` custom dimensions, 1–2 colors, mechanism, side filling, center gift, quantity, note) with live RSD pricing.
+  - **US2 (P1):** Place order (`ordered` status + unique tracking code) and complete online card payment (`ordered` → `paid`), keeping `ordered` on failed/canceled payment with retry.
+  - **US3 (P2):** Self-service customer order tracking by Order Tracking Code across `ordered` → `paid` → `created` → `shipped` without exposing customer PII.
+  - **US4 (P2):** Protected workshop staff sign-in/out and sequential order status management (`paid` → `created` → `shipped`), rejecting unauthorized (`401`) or illegal/skipped transitions (`400`).
+- **QA Edge Cases Captured:** Out-of-range custom dimensions, missing conditional fields (2nd color, 2D decor/personalized descriptions), tamper-proof server-side price recalculation, idempotent duplicate payment confirmations, and whitespace/case-normalized tracking code lookups.
 
-### Chapter 3: Technical Plan & Tasks (`/speckit-plan` & `/speckit-tasks`)
-- *Pending — Antigravity to summarize API contracts, SQLite schema, frontend architecture, and test plan here.*
+### Chapter 3: Technical Plan, Tasks & QA Analysis (`/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`) — Completed
+- **Architecture (`plan.md` & `data-model.md`):**
+  - **4 Independent Node.js/Express/TypeScript Microservices** (database-per-service SQLite, HTTP/REST only):
+    - `catalog-service` (`:3001`, `catalog.sqlite`) — options & authoritative RSD pricing quotes.
+    - `order-service` (`:3002`, `orders.sqlite`) — order creation, sequential `ordered → paid → created → shipped` state machine (`CHECK` constraint + domain validator), PII-free tracking, and staff management.
+    - `payment-service` (`:3003`, `payments.sqlite`) — Stripe test mode + deterministic mock sandbox adapter.
+    - `auth-service` (`:3004`, `auth.sqlite`) — `scrypt` staff passwords + `HttpOnly` server-side sessions.
+  - **Frontend (`/frontend`):** Vite 6 + React 19 + TypeScript storefront preserving the dark-luxury gold-accent BUM Kutije identity, routing `/api/*` via Vite dev proxy.
+  - **Shift-Left Test Pyramid (`/tests`):** `unit/` (Vitest), `contract/` (Vitest + Supertest), `integration/` (real 4-service HTTP + temp SQLite cluster), `ui/` (Playwright E2E).
+- **Tasks (`tasks.md`):** 58 dependency-ordered tasks (`T001–T058`) grouped by user story, writing tests first.
+- **Pre-Implementation QA Gate (`/speckit-analyze`):** Caught 1 CRITICAL gap (missing contract API test task for `order-service` `/api/staff/orders*` endpoints) and 3 HIGH items (custom-dimension pricing rule, internal order-amount verification between `payment-service` and `order-service`, and moving `order-service.contract.test.ts` creation into Phase 4).
 
-### Chapter 4: Implementation & QA Verification (`/speckit-implement`)
-- *Pending — Antigravity to log implemented modules, test results, and bugs caught.*
+### Chapter 4: Implementation & QA Verification (`/speckit-implement`) — Completed
+- **Implemented Modules (`58/58` tasks on branch `001-bum-boxes-mvp`):**
+  - **4 Microservices (`/services/*`):** `catalog-service`, `order-service`, `payment-service`, `auth-service` using Node.js built-in `node:sqlite` (`DatabaseSync`) with isolated SQLite schemas and `CHECK` constraints.
+  - **Storefront (`/frontend`):** Vite + React + TypeScript app in Serbian with dark-luxury styling and `/api/*` dev proxy.
+  - **4-Layer Shift-Left Test Suite (`/tests`):** 14 test files across Unit, Contract API, Integration, and Playwright UI E2E layers.
+- **Pre-Commit QA Audit Fixes Applied:**
+  - Restored `.agents/` to `.gitignore` so local Antigravity skills remain untracked.
+  - Added `/api/staff/orders`, `/api/staff/orders/:id`, and `PATCH /api/staff/orders/:id/status` contract tests (`401`, `200`, `400`, `404`, and sequential transitions) to `tests/contract/order-service.contract.test.ts` to close the Constitution Principle IV gap.
+- **Final 4-Layer Test Gate Results (All Passing — `39/39`):**
+  - **Unit (`npm run test:unit`):** 4 files, `13/13` passed.
+  - **Contract API (`npm run test:contract`):** 4 files, `18/18` passed.
+  - **Integration (`npm run test:integration`):** 2 files, `3/3` passed (real 4-service HTTP + temp SQLite cluster).
+  - **UI E2E (`npm run test:ui`):** 4 Playwright specs, `5/5` passed in Chromium.
