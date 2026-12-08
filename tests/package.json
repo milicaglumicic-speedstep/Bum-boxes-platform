@@ -1,0 +1,19 @@
+{
+  "name": "@bum-boxes/tests",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:unit": "vitest run unit/",
+    "test:contract": "vitest run contract/",
+    "test:integration": "vitest run integration/",
+    "test:ui": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.0",
+    "@types/node": "^22.13.10",
+    "@types/supertest": "^6.0.2",
+    "supertest": "^7.0.0",
+    "vitest": "^3.0.8"
+  }
+}
