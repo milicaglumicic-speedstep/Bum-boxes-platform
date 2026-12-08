@@ -1,0 +1,28 @@
+{
+  "name": "bum-boxes-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BUM Kutije custom exploding gift box platform (Constitution v2.0.0 microservices architecture)",
+  "workspaces": [
+    "services/catalog-service",
+    "services/order-service",
+    "services/payment-service",
+    "services/auth-service",
+    "frontend",
+    "tests"
+  ],
+  "scripts": {
+    "dev": "concurrently -n catalog,order,payment,auth,web -c cyan,green,yellow,magenta,blue \"npm run dev -w services/catalog-service\" \"npm run dev -w services/order-service\" \"npm run dev -w services/payment-service\" \"npm run dev -w services/auth-service\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w services/catalog-service && npm run build -w services/order-service && npm run build -w services/payment-service && npm run build -w services/auth-service && npm run build -w frontend",
+    "test:unit": "npm run test:unit -w tests",
+    "test:contract": "npm run test:contract -w tests",
+    "test:integration": "npm run test:integration -w tests",
+    "test:ui": "npm run test:ui -w tests",
+    "test": "npm run test:unit && npm run test:contract && npm run test:integration && npm run test:ui"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
