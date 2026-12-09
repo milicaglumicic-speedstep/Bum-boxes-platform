@@ -1,0 +1,21 @@
+:root {
+  --bg-deep: #0a0711;
+  --bg-surface: #150f24;
+  --bg-card: rgba(25, 18, 42, 0.88);
+  --bg-input: rgba(14, 10, 24, 0.9);
+  --gold: #dfba68;
+  --gold-light: #f5e6b3;
+  --gold-dim: rgba(223, 186, 104, 0.28);
+  --text-primary: #f4efe6;
+  --text-muted: #b8af9f;
+  --danger: #f06a6a;
+  --danger-bg: rgba(240, 106, 106, 0.14);
+  --success: #5cd69a;
+  --success-bg: rgba(92, 214, 154, 0.14);
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --font-display: 'Cinzel', Georgia, serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}

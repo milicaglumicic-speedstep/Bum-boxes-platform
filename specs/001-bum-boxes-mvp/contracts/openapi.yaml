@@ -1,0 +1,480 @@
+openapi: 3.1.0
+info:
+  title: BUM Boxes Platform MVP — Microservices REST Contracts
+  version: 2.0.0
+  description: >
+    Documented HTTP/REST API contracts across all 4 microservices
+    (catalog-service, order-service, payment-service, auth-service) conforming to
+    Constitution v2.0.0: strict JSON validation, explicit HTTP status codes
+    (200, 201, 400, 401, 404), uniform JSON error envelopes, and sequential
+    order states (ordered -> paid -> created -> shipped).
+
+servers:
+  - url: http://localhost:3001
+    description: catalog-service (/api/health, /api/catalog, /api/pricing/*)
+  - url: http://localhost:3002
+    description: order-service (/api/health, /api/orders/*, /api/staff/orders/*)
+  - url: http://localhost:3003
+    description: payment-service (/api/health, /api/payments/*)
+  - url: http://localhost:3004
+    description: auth-service (/api/health, /api/staff/auth/*)
+
+components:
+  securitySchemes:
+    staffSessionCookie:
+      type: apiKey
+      in: cookie
+      name: bum_staff_session
+    internalServiceKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Service-Key
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Neispravni podaci u zahtevu.
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  message: { type: string }
+
+    BoxConfiguration:
+      type: object
+      required:
+        - sizePreset
+        - colorMode
+        - primaryColor
+        - mechanism
+        - sideFillingType
+        - centerGiftType
+        - quantity
+      properties:
+        sizePreset: { type: string, enum: [standard, large, custom] }
+        customDimensions:
+          type: object
+          properties:
+            lengthCm: { type: integer, minimum: 6, maximum: 30 }
+            widthCm: { type: integer, minimum: 6, maximum: 30 }
+            heightCm: { type: integer, minimum: 6, maximum: 30 }
+        colorMode: { type: string, enum: [single, two_tone] }
+        primaryColor: { type: string, minLength: 1, maxLength: 60 }
+        secondaryColor: { type: string, minLength: 1, maxLength: 60 }
+        mechanism: { type: string, enum: [popup_cubes, flying_butterflies, combo] }
+        sideFillingType: { type: string, enum: [sweets, decor_2d] }
+        sideSweetId: { type: string, enum: [kinder_chocolate, kinder_bueno, ferrero_rocher, raffaello, giotto] }
+        sideDecorDescription: { type: string, minLength: 2, maxLength: 300 }
+        centerGiftType: { type: string, enum: [sweets, cosmetics_combo, personalized] }
+        centerSweetId: { type: string, enum: [kinder_chocolate, kinder_bueno, ferrero_rocher, raffaello, giotto] }
+        centerCustomDescription: { type: string, minLength: 2, maxLength: 300 }
+        quantity: { type: integer, minimum: 1, maximum: 50 }
+        note: { type: string, maxLength: 500 }
+
+    CustomerDetails:
+      type: object
+      required: [name, phone, email, address, city, postalCode]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        phone: { type: string, minLength: 6, maxLength: 30 }
+        email: { type: string, format: email }
+        address: { type: string, minLength: 3, maxLength: 200 }
+        city: { type: string, minLength: 2, maxLength: 100 }
+        postalCode: { type: string, minLength: 3, maxLength: 20 }
+
+    OrderStatus:
+      type: string
+      enum: [ordered, paid, created, shipped]
+
+    PaymentStatus:
+      type: string
+      enum: [pending, paid, failed, canceled]
+
+    TrackedOrder:
+      type: object
+      required:
+        - trackingCode
+        - status
+        - boxConfig
+        - quantity
+        - unitPriceRsd
+        - totalPriceRsd
+        - createdAt
+        - updatedAt
+      properties:
+        trackingCode: { type: string, example: BUM-2026-8F4K2A }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        boxConfig: { $ref: '#/components/schemas/BoxConfiguration' }
+        quantity: { type: integer }
+        unitPriceRsd: { type: integer }
+        totalPriceRsd: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    StaffOrder:
+      allOf:
+        - $ref: '#/components/schemas/TrackedOrder'
+        - type: object
+          required: [id, customer]
+          properties:
+            id: { type: integer }
+            customer: { $ref: '#/components/schemas/CustomerDetails' }
+            paymentReference: { type: [string, "null"] }
+            note: { type: [string, "null"] }
+
+paths:
+  # --- catalog-service (port 3001) ---
+  /api/catalog:
+    get:
+      summary: "[catalog-service] Retrieve BUM Kutija sweets, presets, and pricing rules"
+      responses:
+        '200':
+          description: Catalog options returned
+
+  /api/pricing/quote:
+    post:
+      summary: "[catalog-service] Validate BoxConfiguration and compute authoritative RSD quote"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BoxConfiguration' }
+      responses:
+        '200':
+          description: Authoritative RSD price quote calculated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unitPriceRsd, totalPriceRsd, currency, breakdown]
+                properties:
+                  unitPriceRsd: { type: integer }
+                  totalPriceRsd: { type: integer }
+                  currency: { type: string, enum: [RSD] }
+                  breakdown: { type: object }
+        '400':
+          description: Invalid box configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  # --- order-service (port 3002) ---
+  /api/orders:
+    post:
+      summary: "[order-service] Create an order in 'ordered' status (queries catalog-service over HTTP for authoritative pricing)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [boxConfig, customer]
+              properties:
+                boxConfig: { $ref: '#/components/schemas/BoxConfiguration' }
+                customer: { $ref: '#/components/schemas/CustomerDetails' }
+      responses:
+        '201':
+          description: Order created in 'ordered' status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, trackingCode, status, unitPriceRsd, totalPriceRsd]
+                properties:
+                  id: { type: integer }
+                  trackingCode: { type: string }
+                  status: { type: string, enum: [ordered] }
+                  unitPriceRsd: { type: integer }
+                  totalPriceRsd: { type: integer }
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/orders/track/{trackingCode}:
+    get:
+      summary: "[order-service] Public customer order tracking (no customer PII)"
+      parameters:
+        - name: trackingCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Tracked order found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackedOrder' }
+        '400':
+          description: Malformed tracking code
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: Order not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/orders/{id}/mark-paid:
+    post:
+      summary: "[order-service internal] Transition order 'ordered' -> 'paid' (called by payment-service)"
+      security:
+        - internalServiceKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paymentReference]
+              properties:
+                paymentReference: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Order transitioned to 'paid' (or already 'paid' idempotently)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackedOrder' }
+        '400':
+          description: Illegal transition or invalid payload
+        '401':
+          description: Missing or invalid internal service key
+        '404':
+          description: Order not found
+
+  /api/staff/orders:
+    get:
+      summary: "[order-service] List all orders for authenticated workshop staff (verifies cookie via auth-service HTTP)"
+      security:
+        - staffSessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/OrderStatus' }
+      responses:
+        '200':
+          description: Order list returned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orders:
+                    type: array
+                    items: { $ref: '#/components/schemas/StaffOrder' }
+        '400':
+          description: Invalid status filter
+        '401':
+          description: Staff authentication required
+
+  /api/staff/orders/{id}:
+    get:
+      summary: "[order-service] Retrieve full single order for authenticated workshop staff"
+      security:
+        - staffSessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Full order details returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffOrder' }
+        '400':
+          description: Invalid order ID
+        '401':
+          description: Staff authentication required
+        '404':
+          description: Order not found
+
+  /api/staff/orders/{id}/status:
+    patch:
+      summary: "[order-service] Advance order status sequentially (paid -> created -> shipped)"
+      security:
+        - staffSessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/OrderStatus' }
+      responses:
+        '200':
+          description: Order status advanced
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffOrder' }
+        '400':
+          description: Invalid status value or illegal out-of-sequence transition
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: Staff authentication required
+        '404':
+          description: Order not found
+
+  # --- payment-service (port 3003) ---
+  /api/payments/sessions:
+    post:
+      summary: "[payment-service] Create a Stripe test-mode or mock sandbox payment session for an 'ordered' order"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, trackingCode, amountRsd]
+              properties:
+                orderId: { type: integer }
+                trackingCode: { type: string }
+                amountRsd: { type: integer, minimum: 50 }
+      responses:
+        '201':
+          description: Payment session created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [paymentSessionId, checkoutUrl, status, provider]
+                properties:
+                  paymentSessionId: { type: string }
+                  checkoutUrl: { type: string }
+                  status: { $ref: '#/components/schemas/PaymentStatus' }
+                  provider: { type: string, enum: [stripe, mock] }
+        '400':
+          description: Invalid payment session payload
+
+  /api/payments/confirm:
+    post:
+      summary: "[payment-service] Confirm payment outcome and notify order-service over HTTP on 'paid'"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paymentSessionId]
+              properties:
+                paymentSessionId: { type: string }
+                outcome: { type: string, enum: [paid, failed, canceled] }
+      responses:
+        '200':
+          description: Payment state confirmed/updated (idempotent)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [paymentSessionId, trackingCode, paymentStatus, orderStatus]
+                properties:
+                  paymentSessionId: { type: string }
+                  trackingCode: { type: string }
+                  paymentStatus: { $ref: '#/components/schemas/PaymentStatus' }
+                  orderStatus: { $ref: '#/components/schemas/OrderStatus' }
+        '400':
+          description: Invalid request payload
+        '404':
+          description: Payment session not found
+
+  /api/payments/webhook:
+    post:
+      summary: "[payment-service] Stripe webhook receiver for asynchronous payment confirmation"
+      responses:
+        '200':
+          description: Webhook handled idempotently
+        '400':
+          description: Invalid webhook signature or payload
+
+  # --- auth-service (port 3004) ---
+  /api/staff/auth/login:
+    post:
+      summary: "[auth-service] Authenticate workshop staff and issue HttpOnly session cookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Authenticated successfully
+        '400':
+          description: Missing or malformed email/password
+        '401':
+          description: Invalid credentials
+
+  /api/staff/auth/logout:
+    post:
+      summary: "[auth-service] Revoke active staff session and clear cookie"
+      security:
+        - staffSessionCookie: []
+      responses:
+        '200':
+          description: Signed out
+
+  /api/staff/auth/me:
+    get:
+      summary: "[auth-service] Return currently authenticated staff user"
+      security:
+        - staffSessionCookie: []
+      responses:
+        '200':
+          description: Current staff profile
+        '401':
+          description: Not authenticated
+
+  /api/staff/auth/verify:
+    post:
+      summary: "[auth-service internal] Verify a staff session token for sibling microservices"
+      security:
+        - internalServiceKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200':
+          description: Valid staff session user returned
+        '401':
+          description: Invalid or expired session token
