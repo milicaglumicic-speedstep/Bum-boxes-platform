@@ -29,13 +29,13 @@ Testing effort is prioritized by **Business Impact × Failure Likelihood**. High
 
 | ID | Risk | Area | Likelihood | Impact | Priority | Status | Mitigation / Verification |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `R-01` | **C2 — Payment Amount Tampering:** `POST /api/payments/sessions` previously trusted client-supplied `amountRsd` instead of fetching authoritative `totalPriceRsd` and `status` from `order-service` | `payment-service` / `order-service` | High | Critical (Financial) | **P0 (Blocker)** | **FIXED (PENDING FINAL TEST RUN)** *(See `docs/DEFECT_LOG.md#DEF-003`)* | Internal-key-protected `GET /api/orders/internal/:id` added; `payment-service` fetches authoritative `totalPriceRsd` & verifies `status === 'ordered'`; contract + integration tamper tests added. |
+| `R-01` | **C2 — Payment Amount Tampering:** `POST /api/payments/sessions` previously trusted client-supplied `amountRsd` instead of fetching authoritative `totalPriceRsd` and `status` from `order-service` | `payment-service` / `order-service` | High | Critical (Financial) | **P0 (Blocker)** | **MITIGATED** *(Verified 2026-12-09 — `DEF-003` closed)* | Internal-key-protected `GET /api/orders/internal/:id` added; `payment-service` fetches authoritative `totalPriceRsd` & verifies `status === 'ordered'`; contract + integration tamper tests passing. |
 | `R-02` | **Illegal Order State Transition:** Skipping or reversing `ordered` → `paid` → `created` → `shipped` | `order-service` | Medium | Critical | **P0** | **MITIGATED** | Enforced by `order-state.ts` + SQLite `CHECK`; verified in `order-state.unit.test.ts`, `order-service.contract.test.ts`, and `staff-lifecycle.integration.test.ts`. |
 | `R-03` | **Unauthorized Workshop Access / PII Leak:** Unauthenticated access to `/api/staff/orders*` or customer PII exposed on `/api/orders/track/:code` | `auth-service` / `order-service` | Medium | Critical (Privacy) | **P0** | **MITIGATED** | Verified `401` guards + PII-stripped `TrackedOrder` projection across contract, integration, and `staff-workflow.spec.ts`. |
 | `R-04` | **Inter-Service Partial Outage / Split-Brain:** `payment-service` confirms payment while `order-service` `/mark-paid` times out, or `catalog-service`/`auth-service` is unreachable | Cross-service HTTP | Medium | High | **P1** | **OPEN** *(Step 5)* | Add resilience/fault-injection integration tests, safe retry/idempotency assertions, and verify `5xx`/clean error handling on upstream failure. |
 | `R-05` | **C1 — Custom Box Dimension Pricing Ambiguity:** `sizePreset === 'custom'` (`6–30 cm`) currently falls back to `large` sweet counts (`16` side / `18` center) in `pricing.service.ts` | `catalog-service` / `spec.md` | High | Medium | **P2** | **OPEN** *(Product Decision)* | Confirm with product owner: either document "Custom dimensions use Large tier sweet counts" in `spec.md` + `data-model.md` or implement custom pricing formula + unit tests. |
 | `R-06` | **Cross-Browser, Mobile & Serbian Localization Regressions:** Playwright currently runs Chromium desktop only | `/frontend` / `tests/ui` | Medium | Medium | **P2** | **OPEN** *(Step 5)* | Expand UI suite to mobile viewport (`375×812`) and cross-browser runs, plus exploratory Serbian Latin (`č, ć, š, ž, đ`) and accessibility checks. |
-| `R-07` | **OpenAPI Contract Drift:** `specs/001-bum-boxes-mvp/contracts/openapi.yaml` is not yet mechanically validated against live service responses | `/services/*` / `tests/contract` | Medium | Medium | **P2** | **OPEN** *(Step 4)* | Add automated OpenAPI schema assertion checks inside `tests/contract/` so spec and implementation stay synchronized. |
+| `R-07` | **OpenAPI Contract Drift:** `specs/001-bum-boxes-mvp/contracts/openapi.yaml` could drift from live Express microservice routes and schemas | `/services/*` / `tests/contract` | Medium | Medium | **P2** | **MITIGATED** *(Verified 2026-12-09 — `DEF-005` closed)* | Automated 1:1 endpoint inventory & response schema validation in `tests/contract/openapi-drift.contract.test.ts` running in CI (`npm run test:coverage`). |
 
 ---
 
@@ -45,14 +45,14 @@ The test suite follows a strict bottom-heavy pyramid under `/tests` so defects a
 
 | Layer | Tooling | Directory | Current Baseline | Target Runtime | Scope & Ownership |
 | --- | --- | --- | --- | --- | --- |
-| **1. Unit** | Vitest | `tests/unit/` | **4 files / 13 tests** (passing) | `< 5 s` | Pure RSD pricing & 50-RSD rounding, `BoxConfiguration` Zod edge rules, `ordered → paid → created → shipped` state machine, `scrypt` password hashing. |
-| **2. Contract API** | Vitest + Supertest | `tests/contract/` | **4 files / 18 tests** (passing) | `< 10 s` | Every microservice HTTP endpoint (`200`, `201`, `400`, `401`, `404`), uniform JSON error envelope, PII exclusion, with isolated `:memory:` DB & stubbed sibling clients. |
-| **3. Integration** | Vitest + `service-cluster` | `tests/integration/` | **2 files / 3 tests** (passing) | `< 15 s` | Real 4-service HTTP cluster with isolated temp SQLite files verifying `order → catalog`, `payment → order`, and `auth ↔ order` end-to-end flows. |
+| **1. Unit** | Vitest + v8 | `tests/unit/` | **4 files / 28 tests** (passing) | `< 5 s` | Pure RSD pricing & 50-RSD rounding, `BoxConfiguration` Zod edge rules (both `catalog-service` & `order-service`), `ordered → paid → created → shipped` state machine, `scrypt` password hashing. |
+| **2. Contract API** | Vitest + Supertest | `tests/contract/` | **6 files / 34 tests** (passing; includes Security & OpenAPI Drift) | `< 10 s` | Every microservice HTTP endpoint (`200`, `201`, `400`, `401`, `404`, `413`, `429`), uniform JSON error envelope, OpenAPI 3.1 schema compliance, security probes, PII exclusion. |
+| **3. Integration** | Vitest + `service-cluster` | `tests/integration/` | **2 files / 4 tests** (passing) | `< 15 s` | Real 4-service HTTP cluster with isolated temp SQLite files verifying `order → catalog`, `payment → order` (incl. tamper rejection), and `auth ↔ order` end-to-end flows. |
 | **4. UI E2E** | Playwright | `tests/ui/` | **4 specs / 5 tests** (passing, Chromium) | `< 45 s` | Thin, critical-path customer & workshop journeys: configurator, checkout + sandbox payment (approve & decline/retry), 4-stage tracking, staff login + sequential updates. |
 
-**Planned Quantitative Quality Targets:**
-- **Coverage Threshold (Step 4):** Enable `@vitest/coverage-v8` with `>= 85%` line/branch coverage on domain logic, state machines, and validation schemas.
-- **Contract Alignment (Step 4):** Zero undocumented endpoints or payload mismatches against `specs/001-bum-boxes-mvp/contracts/openapi.yaml`.
+**Measured & Enforced Quality Gates (`npm run test:coverage`):**
+- **Coverage Thresholds (Active & Passing):** Enforced via `@vitest/coverage-v8` on domain, validation, and core service files (`>= 85%` lines/statements/functions, `>= 80%` branches) — **Measured: `96.96%` Statements / `96.96%` Lines / `100%` Functions / `92.30%` Branches**.
+- **Contract Alignment (Active & Passing):** Zero undocumented endpoints or payload mismatches against `specs/001-bum-boxes-mvp/contracts/openapi.yaml` (`5/5` drift tests passing).
 - **Suite Stability:** `0%` flaky test rate across 3 consecutive CI runs (no `waitForTimeout` sleeps; deterministic selectors and isolated temp DBs).
 
 ---

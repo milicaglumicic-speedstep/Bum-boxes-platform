@@ -47,8 +47,8 @@
   - [x] **QE Step 1:** Risk Audit of `001-bum-boxes-mvp` (confirmed P0 `C2` payment amount tampering -> Engineering Track; logged P2 `C1` custom-dimension pricing fallback)
   - [x] **QE Step 2:** Author comprehensive `docs/QA_STRATEGY.md` (Risk Matrix, 4-layer pyramid, resilience, exploratory/a11y/localization charters, TDM, RCA, GDPR/PCI, multi-agent governance)
   - [x] **QE Step 3:** Add GitHub Actions 4-layer CI Quality Gate (`.github/workflows/ci.yml`)
-  - [ ] *(Next)* **QE Step 4:** Add Vitest coverage thresholds & OpenAPI contract drift detection
-  - [ ] **QE Step 5:** Add microservice resilience, security, accessibility (`@axe-core/playwright`), and cross-browser/mobile UI tests
+  - [x] **QE Step 4:** Add Vitest coverage thresholds & OpenAPI contract drift detection (`96.96%` lines/stmts, `92.30%` branches, `71/71` tests green)
+  - [ ] *(Next)* **QE Step 5:** Add microservice resilience, accessibility (`@axe-core/playwright`), and cross-browser/mobile UI tests
   - [ ] **QE Step 6:** Publish QE Release Readiness Sign-Off (`docs/RELEASE_READINESS.md`), verify P0 `C2` fix, and merge PR `001-bum-boxes-mvp` → `main`
 
 ---
@@ -82,8 +82,8 @@
 
 ## 4. Immediate Next Steps (Start Here in Antigravity)
 
-1. **QE / QA Manager Track (Next — Step 4):**
-   - Add Vitest coverage thresholds (`>= 85%` on domain/validation code) and OpenAPI contract drift validation in `tests/` (once the Engineering agent finishes in `tests/`).
+1. **QE / QA Manager Track (Next — Step 5):**
+   - Add microservice resilience/fault-injection integration tests, Playwright accessibility checks (`@axe-core/playwright`), and cross-browser/mobile viewport UI tests.
 2. **Parallel Engineering Track (No File Overlap):**
    - Fix P0 `C2` (`services/order-service/` & `services/payment-service/`) so `payment-service` fetches authoritative `totalPriceRsd` and `status` from `order-service` over an internal-key-protected endpoint rather than trusting client `amountRsd`.
 3. **Phase 4 Wrap-Up:**
@@ -141,4 +141,9 @@
 - **Defect & Escape Log (`docs/DEFECT_LOG.md`) & Independent `C2` Review:**
   - Created `docs/DEFECT_LOG.md` tracking `DEF-001` through `DEF-005` with Severity, Stage Detected, Root Cause, Regression Tests, and Prevention Guards (paired with `docs/QA_STRATEGY.md`).
   - Added `.github/ISSUE_TEMPLATE/bug_report.yml` so new GitHub Issues capture structured severity, service/area, escape stage, RCA, and QE closure checklists automatically.
-  - Independently reviewed the Engineering agent's `C2` (`DEF-003`) fix (`GET /api/orders/internal/:id` + authoritative `PaymentService.createSession`) and verified regression tests were added across `order-service.contract.test.ts`, `payment-service.contract.test.ts`, and `checkout-to-paid.integration.test.ts` (pending final full-suite run; flagged `openapi.yaml` sync as `DEF-005`).
+  - Independently reviewed the Engineering agent's `C2` (`DEF-003`) fix (`GET /api/orders/internal/:id` + authoritative `PaymentService.createSession`) and verified regression tests were added across `order-service.contract.test.ts`, `payment-service.contract.test.ts`, and `checkout-to-paid.integration.test.ts`.
+- **Step 4 — Vitest Coverage Gate & OpenAPI Contract Drift Detection (2026-12-09):**
+  - Synced `specs/001-bum-boxes-mvp/contracts/openapi.yaml` (`GET /api/health`, `GET /api/orders/internal/:id`, `POST /api/payments/sessions`, `StaffUser` schemas, `429` login rate-limit) and added `tests/contract/openapi-drift.contract.test.ts` + `helpers/openapi-validator.ts` (`5/5` drift tests passing), closing `DEF-005`.
+  - Enabled `@vitest/coverage-v8` thresholds (`>= 85%` lines/stmts/funcs, `>= 80%` branches) in `tests/vitest.config.ts` and wired `npm run test:coverage` into `.github/workflows/ci.yml`.
+  - **Shift-Left Lesson Learned:** The coverage gate immediately exposed that `services/order-service/src/validation/box-config.schema.ts` had only `9.09%` branch coverage because unit tests only targeted `catalog-service`'s copy (`73.63%` overall branches < `80%` gate). Parameterizing `tests/unit/box-config-validation.unit.test.ts` across both services and covering `pricing.service.ts` fallback/error branches raised measured coverage to **`96.96%` Statements / `96.96%` Lines / `100%` Functions / `92.30%` Branches**.
+  - **Full 4-Layer Gate Verified (`71/71` tests passing):** Unit (`4` files, `28/28`), Contract API (`6` files, `34/34`, incl. Security & OpenAPI Drift), Integration (`2` files, `4/4`), UI E2E (`4` specs, `5/5`) — closing `DEF-003` (`C2`) and `DEF-005`.
