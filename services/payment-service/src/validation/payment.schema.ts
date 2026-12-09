@@ -2,8 +2,9 @@ import { z } from 'zod';
 
 export const createPaymentSessionSchema = z.object({
   orderId: z.number().int().positive('Neispravan ID porudžbine.'),
-  trackingCode: z.string().trim().min(5, 'Neispravan kod za praćenje.').max(40),
-  amountRsd: z.number().int().min(50, 'Iznos mora biti najmanje 50 RSD.')
+  // Optional for backwards compatibility; ignored in favor of authoritative order-service values
+  trackingCode: z.string().trim().max(40).optional(),
+  amountRsd: z.number().optional()
 });
 
 export const confirmPaymentSchema = z.object({

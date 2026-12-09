@@ -17,21 +17,32 @@ export class PaymentService {
     checkoutUrl: string;
     status: PaymentStatus;
     provider: 'stripe' | 'mock';
+    amountRsd: number;
+    trackingCode: string;
   }> {
+    const order = await this.orderClient.getOrderForPayment(input.orderId);
+    if (order.status !== 'ordered') {
+      throw new AppError(
+        400,
+        'INVALID_ORDER_STATE',
+        `Plaćanje je moguće samo za porudžbine u statusu 'ordered' (trenutni status: '${order.status}').`
+      );
+    }
+
     const created = await this.provider.createCheckoutSession({
-      orderId: input.orderId,
-      trackingCode: input.trackingCode,
-      amountRsd: input.amountRsd,
+      orderId: order.id,
+      trackingCode: order.trackingCode,
+      amountRsd: order.totalPriceRsd,
       frontendUrl: this.frontendUrl
     });
 
     const now = new Date().toISOString();
     const row = this.paymentRepo.create({
-      orderId: input.orderId,
-      trackingCode: input.trackingCode,
+      orderId: order.id,
+      trackingCode: order.trackingCode,
       provider: created.provider,
       sessionId: created.sessionId,
-      amountRsd: input.amountRsd,
+      amountRsd: order.totalPriceRsd,
       now
     });
 
@@ -39,7 +50,9 @@ export class PaymentService {
       paymentSessionId: row.session_id,
       checkoutUrl: created.checkoutUrl,
       status: row.status,
-      provider: row.provider
+      provider: row.provider,
+      amountRsd: row.amount_rsd,
+      trackingCode: row.tracking_code
     };
   }
 

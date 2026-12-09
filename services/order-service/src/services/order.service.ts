@@ -157,6 +157,24 @@ export class OrderService {
     return toStaffOrderDto(row);
   }
 
+  getInternalOrder(id: number): {
+    id: number;
+    trackingCode: string;
+    status: OrderStatus;
+    totalPriceRsd: number;
+  } {
+    const row = this.orderRepo.findById(id);
+    if (!row) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Porudžbina nije pronađena.');
+    }
+    return {
+      id: row.id,
+      trackingCode: row.tracking_code,
+      status: row.status,
+      totalPriceRsd: row.total_price_rsd
+    };
+  }
+
   updateOrderStatus(id: number, targetStatus: OrderStatus): StaffOrderDto {
     const existing = this.orderRepo.findById(id);
     if (!existing) {

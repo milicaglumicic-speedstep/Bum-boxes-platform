@@ -40,6 +40,13 @@ export function createPaymentApp(options: PaymentAppOptions = {}): PaymentAppIns
   const paymentService = new PaymentService(paymentRepo, provider, orderClient, env.frontendUrl);
 
   const app = express();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.use(cors({ origin: env.frontendUrl, credentials: true }));
 
   app.use('/api', createHealthRouter());

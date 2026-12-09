@@ -41,6 +41,23 @@ export function createOrderRouter(orderService: OrderService, internalServiceKey
     }
   });
 
+  router.get(
+    '/orders/internal/:id',
+    requireInternalServiceKey(internalServiceKey),
+    (req, res, next) => {
+      try {
+        const parsedId = orderIdParamSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Neispravan ID porudžbine.');
+        }
+        const order = orderService.getInternalOrder(parsedId.data);
+        res.status(200).json(order);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.post(
     '/orders/:id/mark-paid',
     requireInternalServiceKey(internalServiceKey),

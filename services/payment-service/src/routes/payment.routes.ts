@@ -19,7 +19,7 @@ export function createPaymentRouter(
 
   router.post(
     '/payments/sessions',
-    express.json(),
+    express.json({ limit: '100kb' }),
     validateBody(createPaymentSessionSchema),
     async (req, res, next) => {
       try {
@@ -33,7 +33,7 @@ export function createPaymentRouter(
 
   router.post(
     '/payments/confirm',
-    express.json(),
+    express.json({ limit: '100kb' }),
     validateBody(confirmPaymentSchema),
     async (req, res, next) => {
       try {
