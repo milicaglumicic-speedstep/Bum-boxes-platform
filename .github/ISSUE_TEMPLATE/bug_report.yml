@@ -1,0 +1,88 @@
+name: Bug / Defect Report
+description: Report a bug, security flaw, contract mismatch, or regression in bum-boxes-platform.
+title: "[BUG] "
+labels: ["bug"]
+
+body:
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: Classify impact per docs/QA_STRATEGY.md (S1/S2 block merge and release).
+      options:
+        - S1 — Blocker (payment/security/PII/state corruption)
+        - S2 — Critical (core flow or test gate broken)
+        - S3 — Major (workaround exists)
+        - S4 — Minor (copy/styling/doc drift)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Service / Area
+      options:
+        - catalog-service
+        - order-service
+        - payment-service
+        - auth-service
+        - frontend
+        - tests / CI
+        - specs / docs
+    validations:
+      required: true
+
+  - type: dropdown
+    id: stage_detected
+    attributes:
+      label: Stage Detected (Escape Analysis)
+      description: Which SDLC stage caught this defect?
+      options:
+        - Spec / Analyze
+        - Unit
+        - Contract API
+        - Integration
+        - UI E2E
+        - Exploratory
+        - Production
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Include HTTP status code, JSON error envelope, or order status if applicable.
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Provide request payload, browser/viewport, or exact test command.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: rca
+    attributes:
+      label: Root Cause & Prevention Guard (RCA)
+      description: Why did this escape earlier layers, and what automated test or CI check prevents recurrence?
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: qe_checklist
+    attributes:
+      label: QE Closure Checklist
+      options:
+        - label: Regression test added (Unit / Contract / Integration / UI)
+        - label: Constitution v2.0.0 compliance verified (boundaries, validation, state integrity)
+        - label: Recorded in docs/DEFECT_LOG.md (for S1–S3 defects)

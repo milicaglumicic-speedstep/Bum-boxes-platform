@@ -43,9 +43,13 @@
   - [x] Install Node.js 20+ LTS (`v26.14.0`) and scaffold workspaces
   - [x] Complete `/speckit-implement` (`58/58` tasks) and pass all 4 shift-left test layers (`39/39` tests green)
   - [x] Resolve pre-commit QA audit findings (`.gitignore` `.agents/` + `/api/staff/orders*` contract tests) and commit focused history on `001-bum-boxes-mvp`
-- [ ] **Phase 4: Polish, Review & CI/CD**
-  - [ ] *(Next)* Open Pull Request from `001-bum-boxes-mvp` to `main`, review, and merge
-  - [ ] Add GitHub Actions CI pipeline for automated 4-layer test gate on PRs
+- [ ] **Phase 4: Polish, Review & QE Governance / CI/CD**
+  - [x] **QE Step 1:** Risk Audit of `001-bum-boxes-mvp` (confirmed P0 `C2` payment amount tampering -> Engineering Track; logged P2 `C1` custom-dimension pricing fallback)
+  - [x] **QE Step 2:** Author comprehensive `docs/QA_STRATEGY.md` (Risk Matrix, 4-layer pyramid, resilience, exploratory/a11y/localization charters, TDM, RCA, GDPR/PCI, multi-agent governance)
+  - [x] **QE Step 3:** Add GitHub Actions 4-layer CI Quality Gate (`.github/workflows/ci.yml`)
+  - [ ] *(Next)* **QE Step 4:** Add Vitest coverage thresholds & OpenAPI contract drift detection
+  - [ ] **QE Step 5:** Add microservice resilience, security, accessibility (`@axe-core/playwright`), and cross-browser/mobile UI tests
+  - [ ] **QE Step 6:** Publish QE Release Readiness Sign-Off (`docs/RELEASE_READINESS.md`), verify P0 `C2` fix, and merge PR `001-bum-boxes-mvp` → `main`
 
 ---
 
@@ -78,11 +82,12 @@
 
 ## 4. Immediate Next Steps (Start Here in Antigravity)
 
-1. **Phase 4 — PR Review & Merge (`001-bum-boxes-mvp` → `main`):**
-   - Review the focused commit history on `001-bum-boxes-mvp` and merge into `main` (or push to GitHub and open a Pull Request).
-2. **Optional Next Enhancement:**
-   - Add a GitHub Actions CI workflow to automatically run `npm run test:unit`, `test:contract`, `test:integration`, and `test:ui` on every PR.
-   - Start the next feature spec (`/speckit-specify`) for post-MVP enhancements (e.g., Punch Rođendanska Torta, email notifications, or live Stripe keys).
+1. **QE / QA Manager Track (Next — Step 4):**
+   - Add Vitest coverage thresholds (`>= 85%` on domain/validation code) and OpenAPI contract drift validation in `tests/` (once the Engineering agent finishes in `tests/`).
+2. **Parallel Engineering Track (No File Overlap):**
+   - Fix P0 `C2` (`services/order-service/` & `services/payment-service/`) so `payment-service` fetches authoritative `totalPriceRsd` and `status` from `order-service` over an internal-key-protected endpoint rather than trusting client `amountRsd`.
+3. **Phase 4 Wrap-Up:**
+   - Complete QE Steps 4–6, verify P0 `C2` closure, and merge `001-bum-boxes-mvp` → `main`.
 
 ---
 
@@ -123,3 +128,17 @@
   - **Contract API (`npm run test:contract`):** 4 files, `18/18` passed.
   - **Integration (`npm run test:integration`):** 2 files, `3/3` passed (real 4-service HTTP + temp SQLite cluster).
   - **UI E2E (`npm run test:ui`):** 4 Playwright specs, `5/5` passed in Chromium.
+
+### Chapter 5: Quality Engineering Management & CI/CD — In Progress
+- **Step 1 — Risk Audit (`C1` & `C2`):**
+  - Inspected `services/payment-service/src/services/payment.service.ts` and `services/catalog-service/src/services/pricing.service.ts`.
+  - **Confirmed P0 Blocker (`C2` / `R-01`):** `POST /api/payments/sessions` trusts client-supplied `amountRsd` instead of fetching authoritative `totalPriceRsd` and `status` from `order-service`. Handed off to the parallel Engineering Track to fix within `services/`.
+  - **Confirmed P2 Assumption (`C1` / `R-05`):** `sizePreset === 'custom'` (`6–30 cm`) currently defaults to `large` sweet counts (`16` side / `18` center); logged as an open product/spec decision.
+- **Step 2 — Formal QA Strategy (`docs/QA_STRATEGY.md`):**
+  - Created `docs/QA_STRATEGY.md` covering Constitution `v2.0.0` governance, a prioritized Risk Register (`R-01`–`R-07`), the 4-layer Shift-Left pyramid, microservice failure-mode testing, human-led exploratory/cross-browser/mobile/Serbian localization charters, TDM & migration rules, defect SLAs & escape RCA, GDPR/PCI-DSS & observability metrics, and AI multi-agent QA governance rules.
+- **Step 3 — GitHub Actions CI Quality Gate (`.github/workflows/ci.yml`):**
+  - Added 4 staged CI jobs (`hygiene-and-build` → `unit-and-contract` → `integration` → `ui-e2e`) running on Node 24 (required for built-in `node:sqlite`), enforcing `.gitignore` `.agents/` & Constitution Principle I boundary guards, running all 4 test layers in order, and uploading Playwright HTML reports and failure traces (`retention-days: 14`).
+- **Defect & Escape Log (`docs/DEFECT_LOG.md`) & Independent `C2` Review:**
+  - Created `docs/DEFECT_LOG.md` tracking `DEF-001` through `DEF-005` with Severity, Stage Detected, Root Cause, Regression Tests, and Prevention Guards (paired with `docs/QA_STRATEGY.md`).
+  - Added `.github/ISSUE_TEMPLATE/bug_report.yml` so new GitHub Issues capture structured severity, service/area, escape stage, RCA, and QE closure checklists automatically.
+  - Independently reviewed the Engineering agent's `C2` (`DEF-003`) fix (`GET /api/orders/internal/:id` + authoritative `PaymentService.createSession`) and verified regression tests were added across `order-service.contract.test.ts`, `payment-service.contract.test.ts`, and `checkout-to-paid.integration.test.ts` (pending final full-suite run; flagged `openapi.yaml` sync as `DEF-005`).

@@ -1,0 +1,47 @@
+# Defect & Escape Log — `bum-boxes-platform`
+
+**Feature / Scope:** `001-bum-boxes-mvp`  
+**QA Governance Reference:** `docs/QA_STRATEGY.md` | **Constitution:** `.specify/memory/constitution.md` (`v2.0.0`)
+
+---
+
+## 1. Purpose & Tracking Workflow
+
+This log serves as the repository's versioned **Defect & Escape Register**, complementing GitHub Issues:
+- Every bug, contract gap, security flaw, or spec-to-code mismatch gets a sequential ID (`DEF-###`), **Severity** (`S1`–`S4`), **Stage Detected** (for Defect Escape Rate / RCA), **Regression Test** reference, and **Prevention Guard**.
+- Lifecycle states: `OPEN` → `FIXED (PENDING FINAL TEST RUN)` → `VERIFIED & CLOSED`.
+- When mirrored in **GitHub Issues**, link commits/PRs with `Fixes #<issue-number>` and apply the label taxonomy in Section 4.
+
+---
+
+## 2. Defect & Escape Register
+
+| ID | Severity | Title & Summary | Stage Detected | Service / Area | Root Cause | Fix & Regression Tests | Prevention Guard | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `DEF-001` | **S2 — Critical** | **Missing Contract API tests for staff order endpoints** (`/api/staff/orders`, `GET /:id`, `PATCH /:id/status`) — Constitution Principle IV gap (`D1`) | Pre-Impl `/speckit-analyze` & Pre-Commit QA Audit | `order-service` / `tests/contract` | Phase 6 (US4) tasks included integration tests but omitted contract API test tasks for `/api/staff/orders*`. | Added 4 contract test blocks (`401`/`200`/`400`/`404` + sequential `paid → created → shipped`) in `tests/contract/order-service.contract.test.ts`. | Constitution Principle IV checklist + Step 4 OpenAPI contract drift check. | **VERIFIED & CLOSED** *(passed `18/18` contract tests on 2026-12-04)* |
+| `DEF-002` | **S3 — Major** | **`.agents/` removed from `.gitignore`**, exposing local Antigravity skills as untracked files | Pre-Commit QA Audit | Repo Root / `.gitignore` | `.gitignore` was overwritten during implementation without preserving the `.agents/` ignore rule. | Restored `.agents/` to `.gitignore`. | Automated `Git hygiene guard` in `.github/workflows/ci.yml` (`hygiene-and-build` job). | **VERIFIED & CLOSED** |
+| `DEF-003` | **S1 — Blocker** | **Payment amount & tracking code tampering (`C2` / `R-01`)**: `POST /api/payments/sessions` trusted client-supplied `amountRsd` instead of fetching authoritative order data from `order-service` (violates FR-003) | `/speckit-analyze` & QE Step 1 Code Audit | `order-service` / `payment-service` | `order-service` had no internal lookup endpoint for `payment-service`, so `PaymentService.createSession` accepted `amountRsd` from the request body. | Added internal-key-protected `GET /api/orders/internal/:id` (`services/order-service/src/routes/order.routes.ts`); updated `PaymentService.createSession` (`services/payment-service/src/services/payment.service.ts`) to fetch `totalPriceRsd`/`trackingCode` and enforce `status === 'ordered'`. Regression tests added in `tests/contract/order-service.contract.test.ts`, `tests/contract/payment-service.contract.test.ts`, and `tests/integration/checkout-to-paid.integration.test.ts`. | Multi-layer contract + integration tamper-rejection tests executed by CI on every PR. | **FIXED (PENDING FINAL TEST RUN)** |
+| `DEF-004` | **S3 — Major** | **Custom box dimension pricing ambiguity (`C1` / `R-05`)**: `sizePreset === 'custom'` (`6–30 cm`) silently falls back to `large` sweet counts (`16` side / `18` center) | `/speckit-analyze` & QE Step 1 Audit | `catalog-service` / `specs/001-bum-boxes-mvp/spec.md` | Custom-dimension pricing rule was omitted from `spec.md` Assumptions and `data-model.md`. | *Pending product decision:* either document "Custom dimensions use Large tier sweet counts" in `spec.md` + `data-model.md` or implement custom pricing formula + unit tests. | Require explicit pricing rules for every option in `/speckit-analyze` before implementation. | **OPEN** |
+| `DEF-005` | **S4 — Minor** | **OpenAPI contract doc drift after `DEF-003` fix**: `specs/001-bum-boxes-mvp/contracts/openapi.yaml` does not yet document `GET /api/orders/internal/:id` or the updated `POST /api/payments/sessions` contract | QE Independent Review of `DEF-003` | `specs/001-bum-boxes-mvp/contracts/openapi.yaml` | Contract YAML was not updated alongside the internal endpoint addition. | Update `openapi.yaml` to reflect `GET /api/orders/internal/:id` and authoritative `POST /api/payments/sessions` payload/response. | Step 4 automated OpenAPI contract drift check in `tests/contract/`. | **OPEN** |
+
+---
+
+## 3. Escape Rate & Metrics Summary
+
+| Metric | Count | Notes |
+| --- | --- | --- |
+| **Total Logged Defects** | **5** | `DEF-001` through `DEF-005` |
+| **Verified & Closed** | **2** | `DEF-001`, `DEF-002` |
+| **Fixed (Pending Final Test Run)** | **1** | `DEF-003` (`C2` — fixed by Engineering Track; awaiting full suite verification) |
+| **Open** | **2** | `DEF-004` (`C1` product decision), `DEF-005` (`openapi.yaml` sync) |
+| **Stage Detected Breakdown** | `5/5` Pre-Production | Spec/Analyze + QE Code Audit (`4`), Pre-Commit QA Audit (`1`), **Production Escapes: `0`** |
+
+---
+
+## 4. Recommended GitHub Issues Label Taxonomy
+
+If mirroring this register in **GitHub Issues**, configure these standard labels:
+- **Severity:** `severity:S1-blocker`, `severity:S2-critical`, `severity:S3-major`, `severity:S4-minor`
+- **Stage Detected (Escape Analysis):** `escape-stage:spec`, `escape-stage:unit`, `escape-stage:contract`, `escape-stage:integration`, `escape-stage:ui`, `escape-stage:exploratory`, `escape-stage:prod`
+- **Component / Service:** `service:catalog`, `service:order`, `service:payment`, `service:auth`, `area:frontend`, `area:tests-ci`
+- **Issue Form:** `.github/ISSUE_TEMPLATE/bug_report.yml` enforces these Severity, Area, Escape-Stage, RCA, and QE Closure fields on every new GitHub Issue.

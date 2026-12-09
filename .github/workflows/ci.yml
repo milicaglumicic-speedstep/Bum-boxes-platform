@@ -1,0 +1,164 @@
+name: CI — Shift-Left Quality Gate
+
+on:
+  push:
+    branches:
+      - main
+      - '001-*'
+      - 'feat/*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene-and-build:
+    name: Hygiene, Boundaries & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Git hygiene guard (.agents/ must stay ignored and untracked)
+        shell: bash
+        run: |
+          if ! grep -Eq '^\.agents/?$' .gitignore; then
+            echo "::error::.gitignore must ignore .agents/ to prevent committing local Antigravity skills."
+            exit 1
+          fi
+          tracked_agents="$(git ls-files .agents)"
+          if [ -n "$tracked_agents" ]; then
+            echo "::error::Tracked files found under .agents/: $tracked_agents"
+            exit 1
+          fi
+
+      - name: Constitution Principle I microservice boundary guard
+        shell: bash
+        run: |
+          if grep -rnE "from ['\"][^'\"]*(services/|node:sqlite|better-sqlite3)" frontend/src/; then
+            echo "::error::Frontend must not import backend services or SQLite modules."
+            exit 1
+          fi
+          for svc_dir in services/*/; do
+            svc_name="$(basename "$svc_dir")"
+            for other_dir in services/*/; do
+              other_name="$(basename "$other_dir")"
+              [ "$svc_name" = "$other_name" ] && continue
+              if grep -rnE "from ['\"][^'\"]*${other_name}" "${svc_dir}src/"; then
+                echo "::error::${svc_name} must not import internal modules from ${other_name} (HTTP/REST only)."
+                exit 1
+              fi
+            done
+          done
+
+      - name: Setup Node.js 24 (required for built-in node:sqlite)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build all microservices and frontend
+        run: npm run build
+
+  unit-and-contract:
+    name: Layer 1 & 2 — Unit + Contract API
+    needs: hygiene-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Layer 1 & Layer 2 (Unit + Contract API + OpenAPI Drift + Coverage Gate)
+        run: npm run test:coverage
+
+      - name: Upload Vitest coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-coverage
+          path: tests/coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  integration:
+    name: Layer 3 — Multi-Service Integration
+    needs: unit-and-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Layer 3 Integration tests
+        run: npm run test:integration
+
+  ui-e2e:
+    name: Layer 4 — Playwright UI E2E
+    needs: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build all microservices and frontend
+        run: npm run build
+
+      - name: Install Playwright Chromium browser and OS dependencies
+        run: npx --workspace=tests playwright install --with-deps chromium
+
+      - name: Run Layer 4 Playwright UI E2E tests
+        working-directory: tests
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+        run: npx playwright test --reporter=list,html --retries=1
+
+      - name: Upload Playwright HTML report and failure traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            tests/playwright-report/
+            tests/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
