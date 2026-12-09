@@ -43,13 +43,18 @@
   - [x] Install Node.js 20+ LTS (`v26.14.0`) and scaffold workspaces
   - [x] Complete `/speckit-implement` (`58/58` tasks) and pass all 4 shift-left test layers (`39/39` tests green)
   - [x] Resolve pre-commit QA audit findings (`.gitignore` `.agents/` + `/api/staff/orders*` contract tests) and commit focused history on `001-bum-boxes-mvp`
-- [ ] **Phase 4: Polish, Review & QE Governance / CI/CD**
+- [x] **Phase 4: Polish, Review & QE Governance / CI/CD (MVP `001` Complete)**
   - [x] **QE Step 1:** Risk Audit of `001-bum-boxes-mvp` (confirmed P0 `C2` payment amount tampering -> Engineering Track; logged P2 `C1` custom-dimension pricing fallback)
   - [x] **QE Step 2:** Author comprehensive `docs/QA_STRATEGY.md` (Risk Matrix, 4-layer pyramid, resilience, exploratory/a11y/localization charters, TDM, RCA, GDPR/PCI, multi-agent governance)
   - [x] **QE Step 3:** Add GitHub Actions 4-layer CI Quality Gate (`.github/workflows/ci.yml`)
   - [x] **QE Step 4:** Add Vitest coverage thresholds & OpenAPI contract drift detection (`96.96%` lines/stmts, `92.30%` branches, `71/71` tests green)
   - [x] **QE Step 5:** Add microservice resilience, accessibility (`@axe-core/playwright`), and mobile `375×812` UI tests (`77/77` tests green) + `.github/pull_request_template.md`
-  - [ ] *(Next)* **QE Step 6:** Enable GitHub Branch Protection on `main`, merge PR `feat/qe-step5-resilience-a11y` → `main`, and publish QE Release Readiness Sign-Off (`docs/RELEASE_READINESS.md`)
+  - [x] **QE Step 6:** Enable GitHub Ruleset protection on `main`, merge PR #1 (`feat/qe-step5-resilience-a11y` → `main`), and publish QE Release Readiness Sign-Off (`docs/RELEASE_READINESS.md`)
+- [ ] **Phase 5: Feature `002` — Accurate Preset Capacities & Structured Custom Quotes**
+  - [ ] *(Next)* Run `/speckit-specify` for `002-pricing-v2-custom-quotes` (Standard `12` side / `16` center; Large `16` side / `25` center; Custom Quote Request → Workshop Price Approval → Customer Pay Link)
+  - [ ] Run `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` + 4-layer QE Gate + Protected PR
+- [ ] **Phase 6: Feature `003` — AI Gift Consultation Agent**
+  - [ ] Layer Serbian AI gift assistant on top of Feature `002`'s deterministic catalog & custom-quote REST APIs (with prompt-injection & accuracy evals)
 
 ---
 
@@ -82,10 +87,10 @@
 
 ## 4. Immediate Next Steps (Start Here in Antigravity)
 
-1. **GitHub Branch Protection & First Protected PR (Immediate Next — 1–2 min in GitHub Browser):**
-   - Enable Branch Protection on `main` (**Settings → Branches**: require PR + require all 4 CI status checks), publish `feat/qe-step5-resilience-a11y`, open a Pull Request using `.github/pull_request_template.md`, watch all 4 checks turn green, and merge to `main`.
-2. **QE Step 6 (Final Sign-Off):**
-   - Publish `docs/RELEASE_READINESS.md` summarizing traceability, coverage, test counts, and open product decision `DEF-004` (`C1`).
+1. **Publish & Merge Release Readiness PR #2 (`docs/mvp-release-readiness` → `main`):**
+   - Publish `docs/mvp-release-readiness` in GitHub Desktop, open PR #2, watch all 4 CI checks turn green, and merge to close MVP `001`.
+2. **Start Feature `002` via Full Production SDLC (`/speckit-specify`):**
+   - Specify `002-pricing-v2-custom-quotes`: updated preset sweet capacities (Standard `12` side / `16` center; Large `16` side / `25` center) + Structured Custom Quote flow (`requested → quoted → accepted/declined`) with 1-click customer checkout link.
 
 ---
 
@@ -127,7 +132,7 @@
   - **Integration (`npm run test:integration`):** 2 files, `3/3` passed (real 4-service HTTP + temp SQLite cluster).
   - **UI E2E (`npm run test:ui`):** 4 Playwright specs, `5/5` passed in Chromium.
 
-### Chapter 5: Quality Engineering Management & CI/CD — In Progress
+### Chapter 5: Quality Engineering Management & CI/CD — Completed
 - **Step 1 — Risk Audit (`C1` & `C2`):**
   - Inspected `services/payment-service/src/services/payment.service.ts` and `services/catalog-service/src/services/pricing.service.ts`.
   - **Confirmed P0 Blocker (`C2` / `R-01`):** `POST /api/payments/sessions` trusts client-supplied `amountRsd` instead of fetching authoritative `totalPriceRsd` and `status` from `order-service`. Handed off to the parallel Engineering Track to fix within `services/`.
@@ -151,3 +156,6 @@
   - Added 4 microservice fault-injection tests in `tests/integration/resilience.integration.test.ts` (closing `R-04`: `catalog-service`/`auth-service`/`order-service` outages + split-brain prevention keeping payments `pending`).
   - Added WCAG 2.1 A/AA (`@axe-core/playwright`) and `375×812` mobile/Serbian UI checks in `tests/ui/a11y-mobile.spec.ts` (mitigating `R-06`).
   - **Full 4-Layer Gate Verified (`77/77` tests passing):** Unit (`28/28`), Contract API (`34/34`), Integration (`8/8`), UI E2E (`7/7`), with **`96.96%` Statements/Lines**, **`100%` Functions**, and **`92.30%` Branches**.
+- **Step 6 — GitHub Ruleset Protection, PR #1 Merge & Release Readiness Sign-Off (`docs/RELEASE_READINESS.md`, 2026-12-09):**
+  - Enabled active GitHub Repository Ruleset on `main` requiring Pull Requests and all 4 CI status checks; verified end-to-end by merging **PR #1** (`feat/qe-step5-resilience-a11y` → `main` @ `5243daf`).
+  - Published `docs/RELEASE_READINESS.md` giving **GO FOR RELEASE** for `001-bum-boxes-mvp` (`v1.0.0-mvp`) with `4/5` defects closed (`0` S1/S2 blockers) and `DEF-004` (`C1`) formally accepted for MVP and scheduled for **Feature `002`** (Hybrid plan: `002` accurate preset capacities + Structured Custom Quotes, `003` AI Gift Consultation Agent).
