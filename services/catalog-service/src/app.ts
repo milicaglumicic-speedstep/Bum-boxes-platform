@@ -28,8 +28,15 @@ export function createCatalogApp(overrides: Partial<CatalogServiceEnv> = {}): Ca
   const pricingService = new PricingService(catalogRepo);
 
   const app = express();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.use(cors({ origin: env.frontendUrl, credentials: true }));
-  app.use(express.json());
+  app.use(express.json({ limit: '100kb' }));
 
   app.use('/api', createHealthRouter());
   app.use('/api', createCatalogRouter(catalogRepo));

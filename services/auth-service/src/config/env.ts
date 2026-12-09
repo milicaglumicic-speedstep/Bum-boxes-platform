@@ -13,6 +13,8 @@ export interface AuthServiceEnv {
   staffSeedPassword: string;
   staffSeedName: string;
   sessionTtlHours: number;
+  loginRateLimitMax: number;
+  loginRateLimitWindowMs: number;
 }
 
 export function loadEnv(overrides: Partial<AuthServiceEnv> = {}): AuthServiceEnv {
@@ -32,6 +34,11 @@ export function loadEnv(overrides: Partial<AuthServiceEnv> = {}): AuthServiceEnv
     staffSeedPassword:
       overrides.staffSeedPassword ?? process.env.STAFF_SEED_PASSWORD ?? 'ChangeMe123!',
     staffSeedName: overrides.staffSeedName ?? process.env.STAFF_SEED_NAME ?? 'BUM Radionica',
-    sessionTtlHours: overrides.sessionTtlHours ?? Number(process.env.SESSION_TTL_HOURS ?? 24)
+    sessionTtlHours: overrides.sessionTtlHours ?? Number(process.env.SESSION_TTL_HOURS ?? 24),
+    loginRateLimitMax:
+      overrides.loginRateLimitMax ?? Number(process.env.LOGIN_RATE_LIMIT_MAX ?? 10),
+    loginRateLimitWindowMs:
+      overrides.loginRateLimitWindowMs ??
+      Number(process.env.LOGIN_RATE_LIMIT_WINDOW_MS ?? 15 * 60 * 1000)
   };
 }

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireInternalServiceKey } from '../middleware/internal-auth.js';
+import { createLoginRateLimiter } from '../middleware/rate-limit.js';
 import { validateBody } from '../middleware/validate.js';
 import { AuthService, STAFF_SESSION_COOKIE } from '../services/auth.service.js';
 import {
@@ -9,10 +10,19 @@ import {
   type VerifyTokenInput
 } from '../validation/auth.schema.js';
 
-export function createAuthRouter(authService: AuthService, internalServiceKey: string): Router {
+export function createAuthRouter(
+  authService: AuthService,
+  internalServiceKey: string,
+  rateLimit: { maxAttempts: number; windowMs: number } = { maxAttempts: 10, windowMs: 15 * 60 * 1000 }
+): Router {
   const router = Router();
+  const loginLimiter = createLoginRateLimiter(rateLimit.maxAttempts, rateLimit.windowMs);
 
-  router.post('/staff/auth/login', validateBody(staffLoginSchema), (req, res, next) => {
+  router.post(
+    '/staff/auth/login',
+    loginLimiter,
+    validateBody(staffLoginSchema),
+    (req, res, next) => {
     try {
       const { email, password } = req.body as StaffLoginInput;
       const result = authService.login(email, password);
