@@ -71,4 +71,24 @@ describe('auth-service API contract', () => {
       .send({ token: rawToken });
     expect(verifyAfter.status).toBe(401);
   });
+
+  it('supports case-insensitive email login, rejects unknown email (401), and requires internal key on /verify (401)', async () => {
+    const upperLogin = await request(instance.app)
+      .post('/api/staff/auth/login')
+      .send({ email: email.toUpperCase(), password });
+    expect(upperLogin.status).toBe(200);
+    expect(upperLogin.body.user.email).toBe(email);
+
+    const unknownUser = await request(instance.app)
+      .post('/api/staff/auth/login')
+      .send({ email: 'nobody@bumkutije.rs', password });
+    expect(unknownUser.status).toBe(401);
+    expect(unknownUser.body.error.code).toBe('INVALID_CREDENTIALS');
+
+    const unauthVerify = await request(instance.app)
+      .post('/api/staff/auth/verify')
+      .send({ token: 'any-token' });
+    expect(unauthVerify.status).toBe(401);
+    expect(unauthVerify.body.error.code).toBe('UNAUTHORIZED_SERVICE');
+  });
 });

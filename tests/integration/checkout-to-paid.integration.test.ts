@@ -115,4 +115,63 @@ describe('Integration: checkout -> catalog pricing -> ordered -> payment -> paid
     const tracked = (await trackRes.json()) as { status: string };
     expect(tracked.status).toBe('ordered');
   });
+
+  it('ignores tampered client amountRsd by fetching authoritative totalPriceRsd from order-service, and rejects paid/missing orders', async () => {
+    const orderRes = await fetch(`${cluster.urls.order}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(samplePayload)
+    });
+    const order = (await orderRes.json()) as {
+      id: number;
+      trackingCode: string;
+      totalPriceRsd: number;
+    };
+    expect(order.totalPriceRsd).toBe(8200);
+
+    // Client attempts to tamper with amountRsd (50 instead of 8200) and trackingCode
+    const sessionRes = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orderId: order.id,
+        trackingCode: 'BUM-9999-FAKE00',
+        amountRsd: 50
+      })
+    });
+    expect(sessionRes.status).toBe(201);
+    const session = (await sessionRes.json()) as {
+      paymentSessionId: string;
+      amountRsd: number;
+      trackingCode: string;
+      checkoutUrl: string;
+    };
+    expect(session.amountRsd).toBe(8200);
+    expect(session.trackingCode).toBe(order.trackingCode);
+    expect(session.checkoutUrl).toContain('amount_rsd=8200');
+
+    // Confirm payment -> order becomes 'paid'
+    const confirmRes = await fetch(`${cluster.urls.payment}/api/payments/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paymentSessionId: session.paymentSessionId, outcome: 'paid' })
+    });
+    expect(confirmRes.status).toBe(200);
+
+    // Attempting to create another payment session for an already-paid order -> 400
+    const duplicateSessionRes = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: order.id })
+    });
+    expect(duplicateSessionRes.status).toBe(400);
+
+    // Attempting to create a payment session for a non-existent order -> 404
+    const missingOrderRes = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: 999999 })
+    });
+    expect(missingOrderRes.status).toBe(404);
+  });
 });

@@ -90,6 +90,38 @@ describe('order-service API contract', () => {
     expect(missing.body.error.code).toBe('ORDER_NOT_FOUND');
   });
 
+  it('GET /api/orders/internal/:id requires internal key (401), validates ID (400), handles missing (404), and returns authoritative payment summary (200)', async () => {
+    const created = await request(instance.app).post('/api/orders').send(validOrderBody);
+    const id = created.body.id as number;
+
+    const unauth = await request(instance.app).get(`/api/orders/internal/${id}`);
+    expect(unauth.status).toBe(401);
+    expect(unauth.body.error.code).toBe('UNAUTHORIZED_SERVICE');
+
+    const badId = await request(instance.app)
+      .get('/api/orders/internal/not-a-number')
+      .set('x-internal-service-key', internalKey);
+    expect(badId.status).toBe(400);
+    expect(badId.body.error.code).toBe('VALIDATION_ERROR');
+
+    const missing = await request(instance.app)
+      .get('/api/orders/internal/999999')
+      .set('x-internal-service-key', internalKey);
+    expect(missing.status).toBe(404);
+    expect(missing.body.error.code).toBe('ORDER_NOT_FOUND');
+
+    const ok = await request(instance.app)
+      .get(`/api/orders/internal/${id}`)
+      .set('x-internal-service-key', internalKey);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({
+      id,
+      trackingCode: created.body.trackingCode,
+      status: 'ordered',
+      totalPriceRsd: 2450
+    });
+  });
+
   it('POST /api/orders/:id/mark-paid requires internal service key (401) and transitions ordered -> paid (200)', async () => {
     const created = await request(instance.app).post('/api/orders').send(validOrderBody);
     const id = created.body.id as number;

@@ -16,4 +16,11 @@ describe('auth-service scrypt password service (unit)', () => {
     expect(verifyPassword('SameSecret!', hash1)).toBe(true);
     expect(verifyPassword('SameSecret!', hash2)).toBe(true);
   });
+
+  it('safely returns false on malformed stored hashes without throwing', () => {
+    expect(verifyPassword('any', 'no-colon-separator')).toBe(false);
+    expect(verifyPassword('any', ':missingSalt')).toBe(false);
+    expect(verifyPassword('any', 'missingKey:')).toBe(false);
+    expect(verifyPassword('any', '00112233:abcd')).toBe(false);
+  });
 });

@@ -86,4 +86,99 @@ describe('catalog-service pricing engine (unit)', () => {
     expect(quote.unitPriceRsd).toBe(2650);
     expect(quote.totalPriceRsd).toBe(5300);
   });
+
+  it('rounds exact 50 RSD midpoint boundaries accurately (24 down, 25 up)', () => {
+    const baseCfg = {
+      sizePreset: 'standard' as const,
+      colorMode: 'single' as const,
+      primaryColor: 'Zlatna',
+      mechanism: 'popup_cubes' as const,
+      sideFillingType: 'decor_2d' as const,
+      sideDecorDescription: 'Kartice',
+      centerGiftType: 'personalized' as const,
+      centerCustomDescription: 'Poruka',
+      quantity: 1
+    };
+
+    // 2000 + 24 = 2024 -> rounds down to 2000
+    const downQuote = calculateBoxQuote(baseCfg, SWEETS, { ...RULES, decor_2d_rsd: 24 });
+    expect(downQuote.unitPriceRsd).toBe(2000);
+
+    // 2000 + 25 = 2025 -> rounds up to 2050
+    const upQuote = calculateBoxQuote(baseCfg, SWEETS, { ...RULES, decor_2d_rsd: 25 });
+    expect(upQuote.unitPriceRsd).toBe(2050);
+  });
+
+  it('throws 400 AppError when an unknown sweet ID is referenced for sides or center', () => {
+    expect(() =>
+      calculateBoxQuote(
+        {
+          sizePreset: 'standard',
+          colorMode: 'single',
+          primaryColor: 'Zlatna',
+          mechanism: 'popup_cubes',
+          sideFillingType: 'sweets',
+          sideSweetId: 'kinder_chocolate',
+          centerGiftType: 'sweets',
+          centerSweetId: 'kinder_chocolate',
+          quantity: 1
+        },
+        new Map(),
+        RULES
+      )
+    ).toThrow(/Nepoznat slatkiš/);
+
+    expect(() =>
+      calculateBoxQuote(
+        {
+          sizePreset: 'standard',
+          colorMode: 'single',
+          primaryColor: 'Zlatna',
+          mechanism: 'popup_cubes',
+          sideFillingType: 'decor_2d',
+          sideDecorDescription: 'Foto',
+          centerGiftType: 'sweets',
+          centerSweetId: 'kinder_chocolate',
+          quantity: 1
+        },
+        new Map(),
+        RULES
+      )
+    ).toThrow(/Nepoznat slatkiš/);
+  });
+
+  it('uses built-in default pricing rules when rules map is empty for standard and large presets', () => {
+    const standardDefault = calculateBoxQuote(
+      {
+        sizePreset: 'standard',
+        colorMode: 'single',
+        primaryColor: 'Zlatna',
+        mechanism: 'popup_cubes',
+        sideFillingType: 'decor_2d',
+        sideDecorDescription: 'Foto',
+        centerGiftType: 'cosmetics_combo',
+        quantity: 1
+      },
+      SWEETS,
+      {}
+    );
+    expect(standardDefault.unitPriceRsd).toBe(4150);
+
+    const largeDefault = calculateBoxQuote(
+      {
+        sizePreset: 'large',
+        colorMode: 'single',
+        primaryColor: 'Zlatna',
+        mechanism: 'popup_cubes',
+        sideFillingType: 'sweets',
+        sideSweetId: 'kinder_chocolate',
+        centerGiftType: 'sweets',
+        centerSweetId: 'kinder_chocolate',
+        quantity: 1
+      },
+      SWEETS,
+      {}
+    );
+    expect(largeDefault.unitPriceRsd).toBe(2900);
+  });
 });

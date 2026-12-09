@@ -60,4 +60,17 @@ describe('catalog-service API contract', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
     expect(Array.isArray(res.body.error.details)).toBe(true);
   });
+
+  it('returns 400 INVALID_JSON on malformed JSON body and 404 NOT_FOUND on unknown routes', async () => {
+    const badJson = await request(instance.app)
+      .post('/api/pricing/quote')
+      .set('Content-Type', 'application/json')
+      .send('{ invalid json');
+    expect(badJson.status).toBe(400);
+    expect(badJson.body.error.code).toBe('INVALID_JSON');
+
+    const unknown = await request(instance.app).get('/api/does-not-exist');
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error.code).toBe('NOT_FOUND');
+  });
 });

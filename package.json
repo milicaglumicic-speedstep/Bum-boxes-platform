@@ -17,6 +17,7 @@
     "test:unit": "npm run test:unit -w tests",
     "test:contract": "npm run test:contract -w tests",
     "test:integration": "npm run test:integration -w tests",
+    "test:coverage": "npm run test:coverage -w tests",
     "test:ui": "npm run test:ui -w tests",
     "test": "npm run test:unit && npm run test:contract && npm run test:integration && npm run test:ui"
   },
