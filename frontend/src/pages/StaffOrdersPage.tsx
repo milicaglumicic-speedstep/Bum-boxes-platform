@@ -21,6 +21,8 @@ export function StaffOrdersPage() {
   const [orders, setOrders] = useState<StaffOrder[]>([]);
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
   const [loading, setLoading] = useState(true);
+  const [confirmingCancelId, setConfirmingCancelId] = useState<number | null>(null);
+  const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadOrders = useCallback(
@@ -55,15 +57,23 @@ export function StaffOrdersPage() {
 
   const handleAdvanceStatus = async (orderId: number, nextStatus: OrderStatus) => {
     setError(null);
+    setUpdatingOrderId(orderId);
     try {
       const updated = await apiClient.updateStaffOrderStatus(orderId, nextStatus);
-      setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      setConfirmingCancelId(null);
+      setOrders((prev) =>
+        statusFilter && updated.status !== statusFilter
+          ? prev.filter((o) => o.id !== updated.id)
+          : prev.map((o) => (o.id === updated.id ? updated : o))
+      );
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
         navigate('/radionica/prijava');
         return;
       }
       setError(err instanceof ApiClientError ? err.message : 'Nije moguće ažurirati status.');
+    } finally {
+      setUpdatingOrderId(null);
     }
   };
 
@@ -115,6 +125,7 @@ export function StaffOrdersPage() {
             <option value="paid">paid</option>
             <option value="created">created</option>
             <option value="shipped">shipped</option>
+            <option value="canceled">canceled</option>
           </select>
           <button type="button" className="btn btn-secondary" onClick={handleLogout}>
             Odjavi se
@@ -183,13 +194,49 @@ export function StaffOrdersPage() {
                           type="button"
                           className="btn btn-primary"
                           style={{ padding: '0.45rem 0.85rem', fontSize: '0.82rem' }}
+                          disabled={updatingOrderId === order.id}
                           onClick={() => handleAdvanceStatus(order.id, action.next)}
                         >
                           {action.label}
                         </button>
+                      ) : order.status === 'ordered' ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                          <span className="text-muted">Čeka plaćanje</span>
+                          {confirmingCancelId === order.id ? (
+                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="btn btn-danger"
+                                style={{ padding: '0.35rem 0.7rem', fontSize: '0.8rem' }}
+                                disabled={updatingOrderId === order.id}
+                                onClick={() => handleAdvanceStatus(order.id, 'canceled')}
+                              >
+                                Potvrdi otkazivanje
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={{ padding: '0.35rem 0.7rem', fontSize: '0.8rem' }}
+                                disabled={updatingOrderId === order.id}
+                                onClick={() => setConfirmingCancelId(null)}
+                              >
+                                Odustani
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-danger"
+                              style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', alignSelf: 'flex-start' }}
+                              onClick={() => setConfirmingCancelId(order.id)}
+                            >
+                              Otkaži porudžbinu
+                            </button>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-muted">
-                          {order.status === 'ordered' ? 'Čeka plaćanje' : 'Završeno'}
+                          {order.status === 'canceled' ? 'Otkazano' : 'Završeno'}
                         </span>
                       )}
                     </td>

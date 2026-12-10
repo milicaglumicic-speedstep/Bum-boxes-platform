@@ -8,6 +8,20 @@ const STAGES: Array<{ id: OrderStatus; label: string; subtitle: string }> = [
 ];
 
 export function StatusStepper({ status }: { status: OrderStatus }) {
+  if (status === 'canceled') {
+    return (
+      <div
+        className="error-banner"
+        role="status"
+        data-testid="canceled-banner"
+        style={{ margin: '1.25rem 0' }}
+      >
+        <strong>Porudžbina je otkazana (canceled).</strong> Neplaćena porudžbina je trajno
+        zatvorena i neće biti prosleđena na izradu.
+      </div>
+    );
+  }
+
   const currentIdx = STAGES.findIndex((s) => s.id === status);
 
   return (

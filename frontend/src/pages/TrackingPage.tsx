@@ -1,28 +1,34 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient, ApiClientError, type TrackedOrder } from '../api/client';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { formatRsd } from '../components/PriceSummaryCard';
 import { StatusStepper } from '../components/StatusStepper';
 
 export function TrackingPage() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const initialCode = params.get('code') ?? '';
 
   const [code, setCode] = useState(initialCode);
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [loading, setLoading] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [canceling, setCanceling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const performLookup = async (rawCode: string) => {
     const trimmed = rawCode.trim();
     if (!trimmed) {
       setOrder(null);
+      setConfirmingCancel(false);
       setError('Unesite kod za praćenje porudžbine (npr. BUM-2026-AB12CD).');
       return;
     }
     setLoading(true);
     setError(null);
+    setConfirmingCancel(false);
     try {
       const found = await apiClient.trackOrder(trimmed);
       setOrder(found);
@@ -44,6 +50,39 @@ export function TrackingPage() {
     e.preventDefault();
     setParams(code.trim() ? { code: code.trim() } : {});
     void performLookup(code);
+  };
+
+  const handlePayOrder = async () => {
+    if (!order) return;
+    setPaying(true);
+    setError(null);
+    try {
+      const session = await apiClient.createPaymentSession({ trackingCode: order.trackingCode });
+      if (session.provider === 'mock') {
+        const url = new URL(session.checkoutUrl);
+        navigate(`${url.pathname}${url.search}`);
+      } else {
+        window.location.href = session.checkoutUrl;
+      }
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Nije moguće pokrenuti plaćanje.');
+      setPaying(false);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!order) return;
+    setCanceling(true);
+    setError(null);
+    try {
+      const updated = await apiClient.cancelTrackedOrder(order.trackingCode);
+      setOrder(updated);
+      setConfirmingCancel(false);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Nije moguće otkazati porudžbinu.');
+    } finally {
+      setCanceling(false);
+    }
   };
 
   return (
@@ -96,6 +135,88 @@ export function TrackingPage() {
           </div>
 
           <StatusStepper status={order.status} />
+
+          {order.status === 'ordered' && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.75rem',
+                padding: '0.9rem 1rem',
+                marginBottom: '1rem',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--gold-dim)',
+                background: 'rgba(223, 186, 104, 0.08)'
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between'
+                }}
+              >
+                <span className="text-muted">Porudžbina čeka online plaćanje.</span>
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handlePayOrder}
+                    disabled={paying || canceling}
+                  >
+                    {paying ? 'Pokretanje plaćanja...' : 'Plati porudžbinu'}
+                  </button>
+                  {!confirmingCancel && (
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={() => setConfirmingCancel(true)}
+                      disabled={paying || canceling}
+                    >
+                      Otkaži porudžbinu
+                    </button>
+                  )}
+                </div>
+              </div>
+              {confirmingCancel && (
+                <div
+                  role="region"
+                  aria-label="Potvrda otkazivanja porudžbine"
+                  style={{
+                    display: 'flex',
+                    gap: '0.75rem',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingTop: '0.75rem',
+                    borderTop: '1px solid rgba(240, 106, 106, 0.35)'
+                  }}
+                >
+                  <span>Da li ste sigurni da želite da otkažete ovu neplaćenu porudžbinu?</span>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={handleConfirmCancel}
+                      disabled={canceling}
+                    >
+                      {canceling ? 'Otkazivanje...' : 'Potvrdi otkazivanje'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setConfirmingCancel(false)}
+                      disabled={canceling}
+                    >
+                      Odustani
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid-2" style={{ marginTop: '1rem' }}>
             <div>

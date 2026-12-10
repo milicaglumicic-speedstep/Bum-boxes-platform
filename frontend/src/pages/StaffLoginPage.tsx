@@ -7,6 +7,7 @@ export function StaffLoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,13 +56,24 @@ export function StaffLoginPage() {
           <label className="form-label" htmlFor="staff-password">
             Lozinka
           </label>
-          <input
-            id="staff-password"
-            className="input"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <div className="password-input-row">
+            <input
+              id="staff-password"
+              className="input"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary password-toggle-btn"
+              aria-pressed={showPassword}
+              aria-label={showPassword ? 'Sakrij šifru' : 'Prikaži šifru'}
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              {showPassword ? 'Sakrij šifru' : 'Prikaži šifru'}
+            </button>
+          </div>
         </div>
         <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%' }}>
           {loading ? 'Prijavljivanje...' : 'Prijavi se'}

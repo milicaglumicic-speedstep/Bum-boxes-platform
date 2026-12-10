@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient, ApiClientError, type PaymentStatus } from '../api/client';
 import { ErrorBanner } from '../components/ErrorBanner';
 
 export function ConfirmationPage() {
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const sessionId = params.get('session_id') ?? '';
   const initialTracking = params.get('tracking_code') ?? '';
@@ -13,6 +14,7 @@ export function ConfirmationPage() {
   const [trackingCode, setTrackingCode] = useState(initialTracking);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | null>(initialPaymentStatus);
   const [loading, setLoading] = useState(!initialPaymentStatus && Boolean(sessionId));
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,6 +31,26 @@ export function ConfirmationPage() {
       })
       .finally(() => setLoading(false));
   }, [initialPaymentStatus, queryOutcome, sessionId]);
+
+  const handleRetryPayment = async () => {
+    if (!trackingCode) return;
+    setRetrying(true);
+    setError(null);
+    try {
+      const session = await apiClient.createPaymentSession({ trackingCode });
+      if (session.provider === 'mock') {
+        const url = new URL(session.checkoutUrl);
+        navigate(`${url.pathname}${url.search}`);
+      } else {
+        window.location.href = session.checkoutUrl;
+      }
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError ? err.message : 'Nije moguće pokrenuti ponovno plaćanje.'
+      );
+      setRetrying(false);
+    }
+  };
 
   return (
     <section className="card" style={{ maxWidth: '640px', margin: '0 auto', textAlign: 'center' }}>
@@ -81,12 +103,58 @@ export function ConfirmationPage() {
             </strong>
           </div>
           <p className="text-muted">
-            Vaša konfiguracija kutije je sačuvana. Možete se vratiti i pokušati ponovo.
+            Vaša porudžbina je sačuvana i čeka plaćanje. Možete pokušati ponovo za istu porudžbinu bez
+            kreiranja nove.
           </p>
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', marginTop: '1.25rem' }}>
-            <Link to="/placanje" className="btn btn-primary">
-              Pokušaj ponovo
-            </Link>
+          {trackingCode && (
+            <div
+              data-testid="tracking-code"
+              style={{
+                fontSize: '1.35rem',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                color: 'var(--gold-light)',
+                padding: '0.75rem',
+                borderRadius: '12px',
+                border: '1px solid var(--gold-dim)',
+                background: 'rgba(223, 186, 104, 0.08)',
+                margin: '1rem 0 1.25rem'
+              }}
+            >
+              {trackingCode}
+            </div>
+          )}
+          <div
+            style={{
+              display: 'flex',
+              gap: '0.75rem',
+              justifyContent: 'center',
+              flexWrap: 'wrap',
+              marginTop: '1.25rem'
+            }}
+          >
+            {trackingCode ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleRetryPayment}
+                  disabled={retrying}
+                >
+                  {retrying ? 'Pokretanje plaćanja...' : 'Pokušaj ponovo'}
+                </button>
+                <Link
+                  to={`/prati?code=${encodeURIComponent(trackingCode)}`}
+                  className="btn btn-secondary"
+                >
+                  Prati porudžbinu →
+                </Link>
+              </>
+            ) : (
+              <Link to="/prati" className="btn btn-primary">
+                Pokušaj ponovo
+              </Link>
+            )}
             <Link to="/konfigurator" className="btn btn-secondary">
               Nazad na konfigurator
             </Link>
