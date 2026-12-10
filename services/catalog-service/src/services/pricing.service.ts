@@ -20,16 +20,24 @@ export function calculateBoxQuote(
   sweetsById: Map<string, CatalogSweet>,
   rules: Record<string, number>
 ): PriceQuoteResult {
+  if (config.sizePreset === 'custom') {
+    throw new AppError(
+      400,
+      'CUSTOM_QUOTE_REQUIRED',
+      'Za prilagođene dimenzije (6–30 cm) cena se određuje putem zahteva za ponudu u radionici.'
+    );
+  }
+
   const baseBoxRsd = rules.base_box_rsd ?? 2000;
   const decor2dRsd = rules.decor_2d_rsd ?? 250;
   const cosmeticsComboRsd = rules.cosmetics_combo_rsd ?? 1900;
   const roundingStep = rules.rounding_step_rsd ?? 50;
 
   const isStandard = config.sizePreset === 'standard';
-  const sideCount = isStandard ? (rules.standard_side_count ?? 8) : (rules.large_side_count ?? 16);
+  const sideCount = isStandard ? (rules.standard_side_count ?? 12) : (rules.large_side_count ?? 16);
   const centerCount = isStandard
-    ? (rules.standard_center_count ?? 10)
-    : (rules.large_center_count ?? 18);
+    ? (rules.standard_center_count ?? 16)
+    : (rules.large_center_count ?? 25);
 
   let sideFillingRsd = 0;
   if (config.sideFillingType === 'sweets') {

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   apiClient,
   ApiClientError,
   type OrderStatus,
+  type StaffCustomQuote,
   type StaffOrder,
   type StaffUser
 } from '../api/client';
@@ -19,17 +20,25 @@ export function StaffOrdersPage() {
   const navigate = useNavigate();
   const [user, setUser] = useState<StaffUser | null>(null);
   const [orders, setOrders] = useState<StaffOrder[]>([]);
+  const [quotes, setQuotes] = useState<StaffCustomQuote[]>([]);
+  const [quotePriceDrafts, setQuotePriceDrafts] = useState<Record<number, string>>({});
+  const [quoteNoteDrafts, setQuoteNoteDrafts] = useState<Record<number, string>>({});
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
   const [loading, setLoading] = useState(true);
   const [confirmingCancelId, setConfirmingCancelId] = useState<number | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
+  const [updatingQuoteId, setUpdatingQuoteId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadOrders = useCallback(
     async (filter: OrderStatus | '') => {
       try {
-        const res = await apiClient.listStaffOrders(filter || undefined);
-        setOrders(res.orders);
+        const [ordersRes, quotesRes] = await Promise.all([
+          apiClient.listStaffOrders(filter || undefined),
+          apiClient.listStaffQuotes()
+        ]);
+        setOrders(ordersRes.orders);
+        setQuotes(quotesRes.quotes);
       } catch (err) {
         if (err instanceof ApiClientError && err.status === 401) {
           navigate('/radionica/prijava');
@@ -40,6 +49,37 @@ export function StaffOrdersPage() {
     },
     [navigate]
   );
+
+  const handlePriceQuote = async (quoteId: number) => {
+    const parsedPrice = Number(quotePriceDrafts[quoteId] ?? '');
+    if (!Number.isInteger(parsedPrice) || parsedPrice < 500) {
+      setError('Unesite validnu cenu po komadu (najmanje 500 RSD).');
+      return;
+    }
+    setError(null);
+    setUpdatingQuoteId(quoteId);
+    try {
+      const updated = await apiClient.staffPriceQuote(quoteId, parsedPrice, quoteNoteDrafts[quoteId]);
+      setQuotes((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Nije moguće sačuvati cenu ponude.');
+    } finally {
+      setUpdatingQuoteId(null);
+    }
+  };
+
+  const handleDeclineQuote = async (quoteId: number) => {
+    setError(null);
+    setUpdatingQuoteId(quoteId);
+    try {
+      const updated = await apiClient.staffDeclineQuote(quoteId, quoteNoteDrafts[quoteId]);
+      setQuotes((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Nije moguće odbiti ponudu.');
+    } finally {
+      setUpdatingQuoteId(null);
+    }
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -243,6 +283,126 @@ export function StaffOrdersPage() {
                   </tr>
                 );
               })}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="card table-wrap" style={{ marginTop: '1.75rem' }}>
+        <h2 className="heading-serif" style={{ fontSize: '1.4rem', marginBottom: '1rem' }}>
+          Prilagođene ponude (Custom dimenzije)
+        </h2>
+        {quotes.length === 0 ? (
+          <p className="text-muted">Trenutno nema zahteva za prilagođene ponude.</p>
+        ) : (
+          <table className="orders-table">
+            <thead>
+              <tr>
+                <th>Kod ponude</th>
+                <th>Kupac</th>
+                <th>Dimenzije i detalji</th>
+                <th>Status</th>
+                <th>Cena / Akcija</th>
+              </tr>
+            </thead>
+            <tbody>
+              {quotes.map((q) => (
+                <tr key={q.id} data-testid={`quote-row-${q.quoteCode}`}>
+                  <td>
+                    <strong>{q.quoteCode}</strong>
+                    <div className="text-muted" style={{ fontSize: '0.78rem' }}>
+                      {new Date(q.createdAt).toLocaleString('sr-RS')}
+                    </div>
+                  </td>
+                  <td>
+                    <div>
+                      <strong>{q.customer.name}</strong>
+                    </div>
+                    <div className="text-muted">{q.customer.phone}</div>
+                  </td>
+                  <td>
+                    {q.boxConfig.customDimensions && (
+                      <div>
+                        <strong>
+                          {q.boxConfig.customDimensions.lengthCm} ×{' '}
+                          {q.boxConfig.customDimensions.widthCm} ×{' '}
+                          {q.boxConfig.customDimensions.heightCm} cm
+                        </strong>
+                      </div>
+                    )}
+                    <div className="text-muted">
+                      {q.boxConfig.primaryColor} • {q.boxConfig.mechanism} • kol: {q.quantity}
+                    </div>
+                  </td>
+                  <td>
+                    <span className="badge">{q.status}</span>
+                  </td>
+                  <td>
+                    {q.status === 'requested' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        <input
+                          aria-label={`Cena po komadu za ${q.quoteCode}`}
+                          className="input"
+                          type="number"
+                          min={500}
+                          placeholder="Cena/kom (RSD)"
+                          style={{ padding: '0.4rem 0.6rem', fontSize: '0.85rem' }}
+                          value={quotePriceDrafts[q.id] ?? ''}
+                          onChange={(e) =>
+                            setQuotePriceDrafts((prev) => ({ ...prev, [q.id]: e.target.value }))
+                          }
+                        />
+                        <input
+                          aria-label={`Napomena za ${q.quoteCode}`}
+                          className="input"
+                          type="text"
+                          placeholder="Napomena (opciono)"
+                          style={{ padding: '0.4rem 0.6rem', fontSize: '0.85rem' }}
+                          value={quoteNoteDrafts[q.id] ?? ''}
+                          onChange={(e) =>
+                            setQuoteNoteDrafts((prev) => ({ ...prev, [q.id]: e.target.value }))
+                          }
+                        />
+                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ padding: '0.4rem 0.75rem', fontSize: '0.8rem' }}
+                            disabled={updatingQuoteId === q.id}
+                            onClick={() => handlePriceQuote(q.id)}
+                          >
+                            Odobri ponudu
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            style={{ padding: '0.4rem 0.75rem', fontSize: '0.8rem' }}
+                            disabled={updatingQuoteId === q.id}
+                            onClick={() => handleDeclineQuote(q.id)}
+                          >
+                            Odbij zahtev
+                          </button>
+                        </div>
+                      </div>
+                    ) : q.status === 'quoted' ? (
+                      <div>
+                        <div>
+                          <strong>
+                            {q.quotedTotalPriceRsd !== null ? formatRsd(q.quotedTotalPriceRsd) : ''}
+                          </strong>
+                        </div>
+                        <Link to={`/ponuda/${q.quoteCode}`} style={{ fontSize: '0.82rem' }}>
+                          Link za kupca (/ponuda/{q.quoteCode}) →
+                        </Link>
+                      </div>
+                    ) : q.status === 'accepted' && q.orderTrackingCode ? (
+                      <span className="text-muted">Porudžbina: {q.orderTrackingCode}</span>
+                    ) : (
+                      <span className="text-muted">Odbijeno</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}

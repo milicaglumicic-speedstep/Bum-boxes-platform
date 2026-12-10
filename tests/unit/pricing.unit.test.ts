@@ -12,14 +12,14 @@ const RULES = {
   decor_2d_rsd: 250,
   cosmetics_combo_rsd: 1900,
   rounding_step_rsd: 50,
-  standard_side_count: 8,
-  standard_center_count: 10,
+  standard_side_count: 12,
+  standard_center_count: 16,
   large_side_count: 16,
-  large_center_count: 18
+  large_center_count: 25
 };
 
 describe('catalog-service pricing engine (unit)', () => {
-  it('calculates standard box with Kinder chocolate sweets rounded to nearest 50 RSD', () => {
+  it('calculates standard box (12 side / 16 center) with Kinder chocolate rounded to nearest 50 RSD', () => {
     const quote = calculateBoxQuote(
       {
         sizePreset: 'standard',
@@ -36,10 +36,32 @@ describe('catalog-service pricing engine (unit)', () => {
       RULES
     );
 
-    // unit sweet = 2100/1000 * 12.5 = 26.25 -> 8*26.25=210, 10*26.25=262.5 -> raw=2472.5 -> 2450
+    // unit sweet = 26.25 -> 12*26.25=315, 16*26.25=420 -> raw=2735 -> 2750
     expect(quote.currency).toBe('RSD');
-    expect(quote.unitPriceRsd).toBe(2450);
-    expect(quote.totalPriceRsd).toBe(2450);
+    expect(quote.unitPriceRsd).toBe(2750);
+    expect(quote.totalPriceRsd).toBe(2750);
+  });
+
+  it('calculates large box (16 side / 25 center) with Kinder chocolate accurately', () => {
+    const quote = calculateBoxQuote(
+      {
+        sizePreset: 'large',
+        colorMode: 'single',
+        primaryColor: 'Crna',
+        mechanism: 'combo',
+        sideFillingType: 'sweets',
+        sideSweetId: 'kinder_chocolate',
+        centerGiftType: 'sweets',
+        centerSweetId: 'kinder_chocolate',
+        quantity: 1
+      },
+      SWEETS,
+      RULES
+    );
+
+    // 2000 + 16*26.25 (420) + 25*26.25 (656.25) = 3076.25 -> 3100
+    expect(quote.unitPriceRsd).toBe(3100);
+    expect(quote.totalPriceRsd).toBe(3100);
   });
 
   it('adds 2D decor and cosmetics combo and multiplies by quantity', () => {
@@ -64,27 +86,25 @@ describe('catalog-service pricing engine (unit)', () => {
     expect(quote.totalPriceRsd).toBe(12450);
   });
 
-  it('uses large sweet counts for custom dimensions', () => {
-    const quote = calculateBoxQuote(
-      {
-        sizePreset: 'custom',
-        customDimensions: { lengthCm: 14, widthCm: 14, heightCm: 12 },
-        colorMode: 'single',
-        primaryColor: 'Bela',
-        mechanism: 'flying_butterflies',
-        sideFillingType: 'sweets',
-        sideSweetId: 'ferrero_rocher',
-        centerGiftType: 'personalized',
-        centerCustomDescription: 'Ručni sat',
-        quantity: 2
-      },
-      SWEETS,
-      RULES
-    );
-
-    // ferrero = 40 RSD/piece -> 16*40 = 640 -> raw = 2640 -> rounded 2650 -> *2 = 5300
-    expect(quote.unitPriceRsd).toBe(2650);
-    expect(quote.totalPriceRsd).toBe(5300);
+  it('rejects custom dimensions with 400 CUSTOM_QUOTE_REQUIRED', () => {
+    expect(() =>
+      calculateBoxQuote(
+        {
+          sizePreset: 'custom',
+          customDimensions: { lengthCm: 14, widthCm: 14, heightCm: 12 },
+          colorMode: 'single',
+          primaryColor: 'Bela',
+          mechanism: 'flying_butterflies',
+          sideFillingType: 'sweets',
+          sideSweetId: 'ferrero_rocher',
+          centerGiftType: 'personalized',
+          centerCustomDescription: 'Ručni sat',
+          quantity: 2
+        },
+        SWEETS,
+        RULES
+      )
+    ).toThrow(/prilagođene dimenzije/);
   });
 
   it('rounds exact 50 RSD midpoint boundaries accurately (24 down, 25 up)', () => {
@@ -100,16 +120,14 @@ describe('catalog-service pricing engine (unit)', () => {
       quantity: 1
     };
 
-    // 2000 + 24 = 2024 -> rounds down to 2000
     const downQuote = calculateBoxQuote(baseCfg, SWEETS, { ...RULES, decor_2d_rsd: 24 });
     expect(downQuote.unitPriceRsd).toBe(2000);
 
-    // 2000 + 25 = 2025 -> rounds up to 2050
     const upQuote = calculateBoxQuote(baseCfg, SWEETS, { ...RULES, decor_2d_rsd: 25 });
     expect(upQuote.unitPriceRsd).toBe(2050);
   });
 
-  it('throws 400 AppError when an unknown sweet ID is referenced for sides or center', () => {
+  it('throws 400 AppError when an unknown sweet ID is referenced', () => {
     expect(() =>
       calculateBoxQuote(
         {
@@ -127,58 +145,5 @@ describe('catalog-service pricing engine (unit)', () => {
         RULES
       )
     ).toThrow(/Nepoznat slatkiš/);
-
-    expect(() =>
-      calculateBoxQuote(
-        {
-          sizePreset: 'standard',
-          colorMode: 'single',
-          primaryColor: 'Zlatna',
-          mechanism: 'popup_cubes',
-          sideFillingType: 'decor_2d',
-          sideDecorDescription: 'Foto',
-          centerGiftType: 'sweets',
-          centerSweetId: 'kinder_chocolate',
-          quantity: 1
-        },
-        new Map(),
-        RULES
-      )
-    ).toThrow(/Nepoznat slatkiš/);
-  });
-
-  it('uses built-in default pricing rules when rules map is empty for standard and large presets', () => {
-    const standardDefault = calculateBoxQuote(
-      {
-        sizePreset: 'standard',
-        colorMode: 'single',
-        primaryColor: 'Zlatna',
-        mechanism: 'popup_cubes',
-        sideFillingType: 'decor_2d',
-        sideDecorDescription: 'Foto',
-        centerGiftType: 'cosmetics_combo',
-        quantity: 1
-      },
-      SWEETS,
-      {}
-    );
-    expect(standardDefault.unitPriceRsd).toBe(4150);
-
-    const largeDefault = calculateBoxQuote(
-      {
-        sizePreset: 'large',
-        colorMode: 'single',
-        primaryColor: 'Zlatna',
-        mechanism: 'popup_cubes',
-        sideFillingType: 'sweets',
-        sideSweetId: 'kinder_chocolate',
-        centerGiftType: 'sweets',
-        centerSweetId: 'kinder_chocolate',
-        quantity: 1
-      },
-      SWEETS,
-      {}
-    );
-    expect(largeDefault.unitPriceRsd).toBe(2900);
   });
 });

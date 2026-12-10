@@ -136,6 +136,27 @@ export interface StaffUser {
   displayName: string;
 }
 
+export type QuoteStatus = 'requested' | 'quoted' | 'accepted' | 'declined';
+
+export interface PublicCustomQuote {
+  quoteCode: string;
+  status: QuoteStatus;
+  boxConfig: BoxConfiguration;
+  quantity: number;
+  quotedUnitPriceRsd: number | null;
+  quotedTotalPriceRsd: number | null;
+  workshopNote: string | null;
+  orderTrackingCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StaffCustomQuote extends PublicCustomQuote {
+  id: number;
+  orderId: number | null;
+  customer: CustomerDetails;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     credentials: 'include',
@@ -216,5 +237,35 @@ export const apiClient = {
     request<StaffOrder>(`/api/staff/orders/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status })
+    }),
+  createQuote: (boxConfig: BoxConfiguration, customer: CustomerDetails) =>
+    request<PublicCustomQuote>('/api/quotes', {
+      method: 'POST',
+      body: JSON.stringify({ boxConfig, customer })
+    }),
+  getPublicQuote: (quoteCode: string) =>
+    request<PublicCustomQuote>(`/api/quotes/${encodeURIComponent(quoteCode.trim())}`),
+  acceptQuote: (quoteCode: string) =>
+    request<{ quote: PublicCustomQuote; order: CreatedOrderResponse }>(
+      `/api/quotes/${encodeURIComponent(quoteCode.trim())}/accept`,
+      { method: 'POST' }
+    ),
+  declineQuote: (quoteCode: string) =>
+    request<PublicCustomQuote>(`/api/quotes/${encodeURIComponent(quoteCode.trim())}/decline`, {
+      method: 'POST'
+    }),
+  listStaffQuotes: (status?: QuoteStatus) =>
+    request<{ quotes: StaffCustomQuote[] }>(
+      status ? `/api/staff/quotes?status=${encodeURIComponent(status)}` : '/api/staff/quotes'
+    ),
+  staffPriceQuote: (id: number, unitPriceRsd: number, workshopNote?: string) =>
+    request<StaffCustomQuote>(`/api/staff/quotes/${id}/quote`, {
+      method: 'PATCH',
+      body: JSON.stringify({ unitPriceRsd, ...(workshopNote?.trim() ? { workshopNote } : {}) })
+    }),
+  staffDeclineQuote: (id: number, workshopNote?: string) =>
+    request<StaffCustomQuote>(`/api/staff/quotes/${id}/decline`, {
+      method: 'PATCH',
+      body: JSON.stringify(workshopNote?.trim() ? { workshopNote } : {})
     })
 };

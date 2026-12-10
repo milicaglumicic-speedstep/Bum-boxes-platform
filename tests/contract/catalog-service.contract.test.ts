@@ -41,8 +41,25 @@ describe('catalog-service API contract', () => {
     });
     expect(res.status).toBe(200);
     expect(res.body.currency).toBe('RSD');
-    expect(res.body.unitPriceRsd).toBe(4100);
-    expect(res.body.totalPriceRsd).toBe(8200);
+    expect(res.body.unitPriceRsd).toBe(4200);
+    expect(res.body.totalPriceRsd).toBe(8400);
+  });
+
+  it('POST /api/pricing/quote returns 400 CUSTOM_QUOTE_REQUIRED for custom dimensions', async () => {
+    const res = await request(instance.app).post('/api/pricing/quote').send({
+      sizePreset: 'custom',
+      customDimensions: { lengthCm: 14, widthCm: 14, heightCm: 12 },
+      colorMode: 'single',
+      primaryColor: 'Zlatna',
+      mechanism: 'popup_cubes',
+      sideFillingType: 'sweets',
+      sideSweetId: 'kinder_chocolate',
+      centerGiftType: 'sweets',
+      centerSweetId: 'kinder_chocolate',
+      quantity: 1
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('CUSTOM_QUOTE_REQUIRED');
   });
 
   it('POST /api/pricing/quote returns 400 with uniform JSON error envelope on invalid payload', async () => {
