@@ -50,11 +50,18 @@
   - [x] **QE Step 4:** Add Vitest coverage thresholds & OpenAPI contract drift detection (`96.96%` lines/stmts, `92.30%` branches, `71/71` tests green)
   - [x] **QE Step 5:** Add microservice resilience, accessibility (`@axe-core/playwright`), and mobile `375×812` UI tests (`77/77` tests green) + `.github/pull_request_template.md`
   - [x] **QE Step 6:** Enable GitHub Ruleset protection on `main`, merge PR #1 (`feat/qe-step5-resilience-a11y` → `main`), and publish QE Release Readiness Sign-Off (`docs/RELEASE_READINESS.md`)
-- [ ] **Phase 5: Feature `002` — Accurate Preset Capacities & Structured Custom Quotes**
-  - [ ] *(Next)* Run `/speckit-specify` for `002-pricing-v2-custom-quotes` (Standard `12` side / `16` center; Large `16` side / `25` center; Custom Quote Request → Workshop Price Approval → Customer Pay Link)
-  - [ ] Run `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` + 4-layer QE Gate + Protected PR
-- [ ] **Phase 6: Feature `003` — AI Gift Consultation Agent**
-  - [ ] Layer Serbian AI gift assistant on top of Feature `002`'s deterministic catalog & custom-quote REST APIs (with prompt-injection & accuracy evals)
+- [ ] **Phase 5: Feature `002` — Payment Resume, Unpaid Cancellation & Login Password Toggle (`002-order-payment-resume-and-cancel`)**
+  - [x] Log Human Exploratory Defect `DEF-006` in `docs/DEFECT_LOG.md`
+  - [x] Amend Constitution `.specify/memory/constitution.md` to `v2.1.0` (add `401` + terminal unpaid cancellation `ordered → canceled`)
+  - [x] Run `/speckit-specify` for `002-order-payment-resume-and-cancel` (`spec.md` + quality checklist)
+  - [x] Run `/speckit-plan` (`plan.md`, `research.md`, `data-model.md`, `contracts/openapi.yaml`, `quickstart.md`)
+  - [x] Run `/speckit-tasks` (`29` dependency-ordered, test-first tasks in `specs/002-order-payment-resume-and-cancel/tasks.md`)
+  - [x] Run `/speckit-analyze` & apply remediations (`F2` staff `ordered → paid` guard, `C1`, `E1`, `F1`, `F3`)
+  - [ ] *(Next)* Run `/speckit-implement` + 4-layer QE Gate + Protected PR
+- [ ] **Phase 6: Feature `003` — Accurate Preset Capacities & Structured Custom Quotes (`003-pricing-v2-custom-quotes`)**
+  - [ ] Standard `12` side / `16` center; Large `16` side / `25` center; Custom Quote Request → Workshop Price Approval → Customer Pay Link (closes `DEF-004`)
+- [ ] **Phase 7: Feature `004` — AI Gift Consultation Agent**
+  - [ ] Layer Serbian AI gift assistant on top of Feature `003`'s deterministic catalog & custom-quote REST APIs (with prompt-injection & accuracy evals)
 
 ---
 
@@ -87,10 +94,12 @@
 
 ## 4. Immediate Next Steps (Start Here in Antigravity)
 
-1. **Publish & Merge Release Readiness PR #2 (`docs/mvp-release-readiness` → `main`):**
-   - Publish `docs/mvp-release-readiness` in GitHub Desktop, open PR #2, watch all 4 CI checks turn green, and merge to close MVP `001`.
-2. **Start Feature `002` via Full Production SDLC (`/speckit-specify`):**
-   - Specify `002-pricing-v2-custom-quotes`: updated preset sweet capacities (Standard `12` side / `16` center; Large `16` side / `25` center) + Structured Custom Quote flow (`requested → quoted → accepted/declined`) with 1-click customer checkout link.
+1. **Review Feature `002` Specification (`specs/002-order-payment-resume-and-cancel/spec.md`):**
+   - Confirm `US1` (resume payment for `ordered` orders without duplicates), `US2` (cancel `ordered` orders from `/prati` and `/radionica`), and `US3` (Show/Hide password toggle on `/radionica/prijava`).
+2. **Proceed with Implementation for `002`:**
+   - Run `/speckit-implement` → 4-layer QE Gate + Protected PR into `main`.
+3. **Then Kick Off Feature `003` (`003-pricing-v2-custom-quotes`):**
+   - Accurate preset sweet capacities (`12/16` Standard, `16/25` Large) and Structured Custom Quote workflow.
 
 ---
 
@@ -158,4 +167,20 @@
   - **Full 4-Layer Gate Verified (`77/77` tests passing):** Unit (`28/28`), Contract API (`34/34`), Integration (`8/8`), UI E2E (`7/7`), with **`96.96%` Statements/Lines**, **`100%` Functions**, and **`92.30%` Branches**.
 - **Step 6 — GitHub Ruleset Protection, PR #1 Merge & Release Readiness Sign-Off (`docs/RELEASE_READINESS.md`, 2026-12-09):**
   - Enabled active GitHub Repository Ruleset on `main` requiring Pull Requests and all 4 CI status checks; verified end-to-end by merging **PR #1** (`feat/qe-step5-resilience-a11y` → `main` @ `5243daf`).
-  - Published `docs/RELEASE_READINESS.md` giving **GO FOR RELEASE** for `001-bum-boxes-mvp` (`v1.0.0-mvp`) with `4/5` defects closed (`0` S1/S2 blockers) and `DEF-004` (`C1`) formally accepted for MVP and scheduled for **Feature `002`** (Hybrid plan: `002` accurate preset capacities + Structured Custom Quotes, `003` AI Gift Consultation Agent).
+  - Published `docs/RELEASE_READINESS.md` giving **GO FOR RELEASE** for `001-bum-boxes-mvp` (`v1.0.0-mvp`) with `4/5` defects closed (`0` S1/S2 blockers) and `DEF-004` (`C1`) formally accepted for MVP and scheduled for Feature `003` (Hybrid plan: `002` payment resume & cancel + login toggle, `003` accurate preset capacities + Structured Custom Quotes, `004` AI Gift Consultation Agent).
+  - Merged **PR #2** (`docs/mvp-release-readiness` → `main` @ `309e684`), formally closing MVP `001`.
+
+### Chapter 6: Feature `002` — Exploratory QA Catch, Constitution `v2.1.0` & Spec — In Progress
+- **Human Exploratory Walkthrough Catch (`DEF-006`, 2026-12-10):**
+  - During the manual browser walkthrough of MVP `001`, owner discovered that `ordered` orders had no payment-resume button on `/prati` and clicking *"Pokušaj ponovo"* on `/potvrda` created a duplicate order instead of retrying payment on the existing `ordered` record.
+  - Logged as `DEF-006` (`S2 Critical`) in `docs/DEFECT_LOG.md` (100% caught pre-production via Exploratory QA).
+- **Constitution Amendment (`v2.0.0` → `v2.1.0`, MINOR):**
+  - Updated Principle III & SQLite `CHECK` constraints to allow terminal `canceled` strictly from `ordered` (`ordered → canceled`) alongside `ordered → paid → created → shipped`, and explicitly added `401` Unauthorized to Principle II & Definition of Done.
+- **Specification (`specs/002-order-payment-resume-and-cancel/spec.md`):**
+  - Ratified draft spec covering **US1 (P1)** Resume payment for `ordered` orders without duplicates, **US2 (P1)** Cancel unpaid `ordered` orders from both `/prati` and `/radionica/porudzbine`, and **US3 (P2)** Accessible Show/Hide password toggle on `/radionica/prijava`.
+- **Technical Plan (`specs/002-order-payment-resume-and-cancel/plan.md`):**
+  - Designed `GET /api/orders/internal/by-code/:trackingCode` + `trackingCode`-based payment resumption (fixing `DEF-006` without leaking numeric IDs), public `POST /api/orders/track/:trackingCode/cancel` + staff `PATCH /api/staff/orders/:id/status` (`ordered → canceled`), atomic zero-data-loss SQLite `CHECK` migration, inline confirmation UI, and canonical OpenAPI 3.1 contract (`v2.1.0`).
+- **Task Breakdown (`specs/002-order-payment-resume-and-cancel/tasks.md`):**
+  - Generated `29` test-first tasks (`T001`–`T029`) organized across Setup, Foundational (`v1 → v2` SQLite migration + 5-state domain), `US1` (`DEF-006` payment resume), `US2` (customer & staff cancellation), `US3` (Show/Hide password toggle), and Phase 6 (OpenAPI drift, WCAG/mobile, full 4-layer gate).
+- **Pre-Implementation QA Audit (`/speckit-analyze`):**
+  - `0 CRITICAL` issues; caught `1 HIGH` security gap (`F2`: staff `PATCH /api/staff/orders/:id/status` could have allowed `ordered → paid` without payment; fixed by adding `canStaffTransitionOrderStatus` to `order-state.ts`, `data-model.md`, and `tasks.md`) plus `4` refinements (`C1` `/potvrda` fallback, `E1` malformed/padded code tests, `F1` file count, `F3` OpenAPI validator sequencing).

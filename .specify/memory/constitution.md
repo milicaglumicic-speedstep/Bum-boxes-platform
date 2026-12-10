@@ -21,8 +21,8 @@ while keeping cross-service contracts and tooling manageable inside one reposito
 Every microservice endpoint MUST validate all incoming request payloads, route parameters, and
 query parameters before executing business logic or writing to SQLite. Endpoints MUST return
 explicit, semantically accurate HTTP status codes (`200` OK, `201` Created, `400` Bad Request,
-`404` Not Found) and MUST emit a consistent JSON error response structure across all error paths
-and services.
+`401` Unauthorized, `404` Not Found) and MUST emit a consistent JSON error response structure across
+all error paths and services.
 
 **Rationale**: Defensive input validation protects data integrity across service boundaries,
 prevents silent failures, and gives the frontend and sibling microservices predictable contracts
@@ -30,13 +30,17 @@ for error handling.
 
 ### III. Explicit Order State Integrity
 
-Order lifecycle status MUST be restricted to the canonical ordered sequence of states: `ordered`,
-`paid`, `created`, and `shipped` (`ordered` → `paid` → `created` → `shipped`). Any request
-attempting to create or update an order with an unrecognized status or an invalid state transition
-MUST be rejected with HTTP `400` and a descriptive JSON error response before database persistence.
+Order lifecycle status MUST be restricted to the canonical set of states: `ordered`, `paid`,
+`created`, `shipped`, and terminal `canceled`. Valid state transitions MUST follow either the
+fulfillment sequence (`ordered` → `paid` → `created` → `shipped`) or unpaid cancellation
+(`ordered` → `canceled`). Paid, created, and shipped orders MUST NOT transition to `canceled`, and
+`canceled` orders MUST NOT transition to `paid` or any other state. Any request attempting to create
+or update an order with an unrecognized status or an invalid state transition MUST be rejected with
+HTTP `400` and a descriptive JSON error response before database persistence.
 
-**Rationale**: Enforcing a closed, sequential state machine guarantees reliable order tracking from
-checkout through fulfillment and prevents inconsistent or corrupted order records.
+**Rationale**: Enforcing a closed, explicit state machine guarantees reliable order tracking from
+checkout through fulfillment, allows safe cancellation of unpaid orders only, and prevents
+inconsistent or corrupted order records.
 
 ### IV. Shift-Left Automated Testing Gate (NON-NEGOTIABLE)
 
@@ -45,8 +49,8 @@ every feature before completion:
 - **Unit Tests**: Fast, isolated tests covering domain business logic, input validators, and order
   state transition rules inside each service and frontend module.
 - **Contract API Tests**: Automated contract tests for every microservice endpoint verifying
-  request/response schemas, status codes (`200`, `201`, `400`, `404`), and uniform JSON error
-  envelopes.
+  request/response schemas, status codes (`200`, `201`, `400`, `401`, `404`), and uniform JSON
+  error envelopes.
 - **Integration Tests**: Automated tests verifying real service-to-SQLite persistence and
   service-to-service HTTP workflows.
 - **UI Tests**: Automated end-to-end UI tests covering core client journeys (browsing and
@@ -81,12 +85,13 @@ spec-scoped branches keep change history traceable and reversible.
 - **API & Data Standards**:
   - Request and response bodies across all services MUST use JSON (`application/json`).
   - Successful reads and updates MUST return `200`; successful resource creation (e.g., new orders)
-    MUST return `201`; invalid inputs or illegal order states/transitions MUST return `400`; missing
-    resources (e.g., unknown order ID) MUST return `404`.
+    MUST return `201`; invalid inputs or illegal order states/transitions MUST return `400`;
+    unauthenticated protected requests MUST return `401`; missing resources (e.g., unknown order ID)
+    MUST return `404`.
   - Error responses MUST follow one uniform JSON envelope (e.g., `{ "error": { "code", "message",
     "details" } }`) across all microservices and centralized error-handling middleware.
   - Persisted order status values MUST be constrained at both the validation layer and the SQLite
-    schema level (`CHECK (status IN ('ordered', 'paid', 'created', 'shipped'))`).
+    schema level (`CHECK (status IN ('ordered', 'paid', 'created', 'shipped', 'canceled'))`).
 
 ## Development Workflow & Quality Gates
 
@@ -98,8 +103,9 @@ spec-scoped branches keep change history traceable and reversible.
   1. Microservice boundaries (database-per-service, HTTP-only inter-service communication, and
      separation from `/frontend` and `/tests`) are strictly preserved.
   2. All new or modified microservice endpoints validate inputs, return accurate status codes
-     (`200`, `201`, `400`, `404`), and conform to the JSON error contract.
-  3. Order status mutations enforce the `ordered` → `paid` → `created` → `shipped` lifecycle.
+     (`200`, `201`, `400`, `401`, `404`), and conform to the JSON error contract.
+  3. Order status mutations enforce the `ordered` → `paid` → `created` → `shipped` lifecycle and
+     terminal unpaid cancellation (`ordered` → `canceled` only).
   4. Automated unit tests cover core business logic, validators, and state transitions.
   5. Automated contract API tests cover valid requests and `400`/`404` error paths for every
      affected endpoint.
@@ -127,4 +133,4 @@ spec-scoped branches keep change history traceable and reversible.
   check confirming microservice boundaries, payload validation, order state integrity, and passing
   shift-left automated test gates (unit, contract API, integration, and UI).
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-04
+**Version**: 2.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-10
