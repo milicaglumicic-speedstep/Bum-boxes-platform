@@ -1,14 +1,14 @@
 # Quality Engineering & QA Strategy — `bum-boxes-platform`
 
-**Scope:** `001-bum-boxes-mvp` (and ongoing platform governance)  
-**Constitution Baseline:** `.specify/memory/constitution.md` (`v2.0.0`)  
+**Scope:** `001-bum-boxes-mvp` → `002-order-payment-resume-and-cancel`  
+**Constitution Baseline:** `.specify/memory/constitution.md` (`v2.1.0`)  
 **Owner:** QA / Quality Engineering Lead
 
 ---
 
 ## 1. Purpose & Governance Authority
 
-This document defines the Quality Engineering (QE) strategy, risk controls, release gates, and operational quality practices for `bum-boxes-platform`. All rules derive from and enforce **Engineering Constitution `v2.0.0`**:
+This document defines the Quality Engineering (QE) strategy, risk controls, release gates, and operational quality practices for `bum-boxes-platform`. All rules derive from and enforce **Engineering Constitution `v2.1.0`**:
 
 - **Principle I — Modern Microservices Architecture (Single Repository):** Four independently runnable Node.js/Express microservices with strict database-per-service SQLite isolation and HTTP/REST-only communication:
   - `catalog-service` (`:3001`, `catalog.sqlite`) — options & authoritative RSD pricing quotes
@@ -17,9 +17,9 @@ This document defines the Quality Engineering (QE) strategy, risk controls, rele
   - `auth-service` (`:3004`, `auth.sqlite`) — `scrypt` staff credentials & `HttpOnly` sessions
   - `/frontend` (Vite + React + TypeScript storefront) and `/tests` (isolated 4-layer suites).
 - **Principle II — API Validation & Contract Consistency:** Zod payload/param validation before business logic or DB writes, explicit HTTP status codes (`200`, `201`, `400`, `401`, `404`), and uniform JSON error envelope `{ "error": { "code", "message", "details" } }` across all services.
-- **Principle III — Explicit Order State Integrity:** Canonical sequential lifecycle `ordered` → `paid` → `created` → `shipped` enforced in both pure domain logic (`order-state.ts`) and SQLite `CHECK (status IN ('ordered', 'paid', 'created', 'shipped'))`.
+- **Principle III — Explicit Order State Integrity:** Canonical sequential lifecycle `ordered` → `paid` → `created` → `shipped`, plus terminal pre-payment cancellation `ordered` → `canceled` strictly from `ordered` (staff cannot mark `ordered` → `paid`), enforced in both pure domain logic (`order-state.ts`) and SQLite `CHECK (status IN ('ordered', 'paid', 'created', 'shipped', 'canceled'))`.
 - **Principle IV — Shift-Left Automated Testing Gate (NON-NEGOTIABLE):** Every feature must pass Unit, Contract API, Integration, and UI E2E tests before completion.
-- **Principle V — Modular Code & Spec-Driven Git Workflow:** Single-responsibility modules developed on spec-scoped feature branches (`001-bum-boxes-mvp`) with focused commits.
+- **Principle V — Modular Code & Spec-Driven Git Workflow:** Single-responsibility modules developed on spec-scoped feature branches with focused commits and protected PRs into `main`.
 
 ---
 
@@ -30,12 +30,13 @@ Testing effort is prioritized by **Business Impact × Failure Likelihood**. High
 | ID | Risk | Area | Likelihood | Impact | Priority | Status | Mitigation / Verification |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `R-01` | **C2 — Payment Amount Tampering:** `POST /api/payments/sessions` previously trusted client-supplied `amountRsd` instead of fetching authoritative `totalPriceRsd` and `status` from `order-service` | `payment-service` / `order-service` | High | Critical (Financial) | **P0 (Blocker)** | **MITIGATED** *(Verified 2026-12-09 — `DEF-003` closed)* | Internal-key-protected `GET /api/orders/internal/:id` added; `payment-service` fetches authoritative `totalPriceRsd` & verifies `status === 'ordered'`; contract + integration tamper tests passing. |
-| `R-02` | **Illegal Order State Transition:** Skipping or reversing `ordered` → `paid` → `created` → `shipped` | `order-service` | Medium | Critical | **P0** | **MITIGATED** | Enforced by `order-state.ts` + SQLite `CHECK`; verified in `order-state.unit.test.ts`, `order-service.contract.test.ts`, and `staff-lifecycle.integration.test.ts`. |
-| `R-03` | **Unauthorized Workshop Access / PII Leak:** Unauthenticated access to `/api/staff/orders*` or customer PII exposed on `/api/orders/track/:code` | `auth-service` / `order-service` | Medium | Critical (Privacy) | **P0** | **MITIGATED** | Verified `401` guards + PII-stripped `TrackedOrder` projection across contract, integration, and `staff-workflow.spec.ts`. |
+| `R-02` | **Illegal Order State Transition / Staff Payment Bypass (`F2`):** Skipping/reversing states, canceling non-`ordered` orders, or staff forcing `ordered` → `paid` | `order-service` | Medium | Critical | **P0** | **MITIGATED** *(Verified 2026-12-10)* | Enforced by `canTransitionOrderStatus` + `canStaffTransitionOrderStatus` + SQLite 5-state `CHECK` (with atomic `v1 → v2` forward migration); verified across unit, contract, integration, and `order-schema-migration.integration.test.ts`. |
+| `R-03` | **Unauthorized Workshop Access / PII Leak:** Unauthenticated access to `/api/staff/orders*` or customer PII exposed on `/api/orders/track/:code*` | `auth-service` / `order-service` | Medium | Critical (Privacy) | **P0** | **MITIGATED** | Verified `401` guards + PII-stripped `TrackedOrder` projection across `/track/:code` GET/POST cancel, contract, integration, and `staff-workflow.spec.ts`. |
 | `R-04` | **Inter-Service Partial Outage / Split-Brain:** `payment-service` confirms payment while `order-service` `/mark-paid` times out, or `catalog-service`/`auth-service` is unreachable | Cross-service HTTP | Medium | High | **P1** | **MITIGATED** *(Verified 2026-12-09)* | Covered by 4 fault-injection tests in `tests/integration/resilience.integration.test.ts` (`503` clean errors, fail-closed auth, zero partial orders/payments, split-brain prevention). |
-| `R-05` | **C1 — Custom Box Dimension Pricing Ambiguity:** `sizePreset === 'custom'` (`6–30 cm`) currently falls back to `large` sweet counts (`16` side / `18` center) in `pricing.service.ts` | `catalog-service` / `spec.md` | High | Medium | **P2** | **ACCEPTED FOR MVP (Superseded by Feature 002)** *(See `docs/RELEASE_READINESS.md`)* | Product Owner accepted for MVP `001`; Feature `002` introduces accurate preset capacities (`12/16` Standard, `16/25` Large) + Structured Custom Quote workflow. |
-| `R-06` | **Cross-Browser, Mobile & Serbian Localization Regressions:** Playwright originally ran Chromium desktop only without WCAG or mobile layout checks | `/frontend` / `tests/ui` | Medium | Medium | **P2** | **MITIGATED (Chromium Desktop + Mobile 375×812 + WCAG 2.1 A/AA)** *(Verified 2026-12-09)* | `tests/ui/a11y-mobile.spec.ts` verifies zero critical/serious WCAG 2.1 A/AA violations via `@axe-core/playwright`, `<html lang="sr">`, zero overflow at `375×812`, and mobile live pricing *(Firefox/WebKit matrix optional future step)*. |
-| `R-07` | **OpenAPI Contract Drift:** `specs/001-bum-boxes-mvp/contracts/openapi.yaml` could drift from live Express microservice routes and schemas | `/services/*` / `tests/contract` | Medium | Medium | **P2** | **MITIGATED** *(Verified 2026-12-09 — `DEF-005` closed)* | Automated 1:1 endpoint inventory & response schema validation in `tests/contract/openapi-drift.contract.test.ts` running in CI (`npm run test:coverage`). |
+| `R-05` | **C1 — Custom Box Dimension Pricing Ambiguity:** `sizePreset === 'custom'` (`6–30 cm`) currently falls back to `large` sweet counts (`16` side / `18` center) in `pricing.service.ts` | `catalog-service` / `spec.md` | High | Medium | **P2** | **ACCEPTED FOR MVP (Scheduled in Feature 003)** *(See `docs/RELEASE_READINESS.md`)* | Product Owner accepted for MVP `001`; Feature `003` (`003-pricing-v2-custom-quotes`) introduces accurate preset capacities (`12/16` Standard, `16/25` Large) + Structured Custom Quote workflow. |
+| `R-06` | **Cross-Browser, Mobile & Serbian Localization Regressions:** Playwright originally ran Chromium desktop only without WCAG or mobile layout checks | `/frontend` / `tests/ui` | Medium | Medium | **P2** | **MITIGATED (Chromium Desktop + Mobile 375×812 + WCAG 2.1 A/AA)** *(Verified 2026-12-10)* | `tests/ui/a11y-mobile.spec.ts` verifies zero critical/serious WCAG 2.1 A/AA violations via `@axe-core/playwright`, `<html lang="sr">`, zero overflow at `375×812` (incl. password toggle & cancel controls), and mobile live pricing. |
+| `R-07` | **OpenAPI Contract Drift:** `specs/002-order-payment-resume-and-cancel/contracts/openapi.yaml` could drift from live Express microservice routes and schemas | `/services/*` / `tests/contract` | Medium | Medium | **P2** | **MITIGATED** *(Verified 2026-12-10 — v2.1.0 OpenAPI synced)* | Automated 1:1 endpoint inventory & response schema validation in `tests/contract/openapi-drift.contract.test.ts` running in CI (`npm run test:coverage`). |
+| `R-08` | **Duplicate Order Creation on Payment Retry (`DEF-006`):** Failed/canceled payment retry creating new orders instead of resuming the unpaid `ordered` record | `frontend` / `payment-service` / `order-service` | High | High | **P1** | **MITIGATED** *(Verified 2026-12-10 — `DEF-006` closed)* | Added `GET /api/orders/internal/by-code/:trackingCode`, `trackingCode`-based `POST /api/payments/sessions`, `/potvrda` **"Pokušaj ponovo"** resume, and `/prati` **"Plati porudžbinu"**; 4-layer tests assert zero duplicate orders. |
 
 ---
 
@@ -45,15 +46,15 @@ The test suite follows a strict bottom-heavy pyramid under `/tests` so defects a
 
 | Layer | Tooling | Directory | Current Baseline | Target Runtime | Scope & Ownership |
 | --- | --- | --- | --- | --- | --- |
-| **1. Unit** | Vitest + v8 | `tests/unit/` | **4 files / 28 tests** (passing) | `< 5 s` | Pure RSD pricing & 50-RSD rounding, `BoxConfiguration` Zod edge rules (both `catalog-service` & `order-service`), `ordered → paid → created → shipped` state machine, `scrypt` password hashing. |
-| **2. Contract API** | Vitest + Supertest | `tests/contract/` | **6 files / 34 tests** (passing; includes Security & OpenAPI Drift) | `< 10 s` | Every microservice HTTP endpoint (`200`, `201`, `400`, `401`, `404`, `413`, `429`), uniform JSON error envelope, OpenAPI 3.1 schema compliance, security probes, PII exclusion. |
-| **3. Integration** | Vitest + `service-cluster` | `tests/integration/` | **3 files / 8 tests** (passing; includes Resilience) | `< 15 s` | Real 4-service HTTP cluster with isolated temp SQLite files verifying `order → catalog`, `payment → order` (incl. tamper rejection), `auth ↔ order`, and partial-outage resilience. |
-| **4. UI E2E** | Playwright + `axe-core` | `tests/ui/` | **5 specs / 7 tests** (passing; Desktop + Mobile `375×812` + WCAG 2.1 A/AA) | `< 60 s` | Core customer & workshop journeys, WCAG 2.1 A/AA accessibility checks (`@axe-core/playwright`), and `375×812` Serbian mobile responsiveness. |
+| **1. Unit** | Vitest + v8 | `tests/unit/` | **5 files / 32 tests** (passing) | `< 5 s` | Pure RSD pricing & 50-RSD rounding, `BoxConfiguration` Zod edge rules (both `catalog-service` & `order-service`), 5-state `ordered → paid → created → shipped` + terminal `ordered → canceled` + staff guard state machine, `createPaymentSessionSchema` dual-identifier rules, `scrypt` password hashing. |
+| **2. Contract API** | Vitest + Supertest | `tests/contract/` | **6 files / 38 tests** (passing; includes Security & OpenAPI v2.1.0 Drift) | `< 15 s` | Every microservice HTTP endpoint (`200`, `201`, `400`, `401`, `404`, `413`, `429`), uniform JSON error envelope, OpenAPI 3.1 schema compliance, security probes, PII exclusion. |
+| **3. Integration** | Vitest + `service-cluster` | `tests/integration/` | **4 files / 12 tests** (passing; includes Resilience & `v1 → v2` Migration) | `< 15 s` | Real 4-service HTTP cluster with isolated temp SQLite files verifying `order → catalog`, `payment → order` (incl. tamper rejection & `trackingCode` resume), `auth ↔ order`, partial-outage resilience, and zero-data-loss `v1 → v2` SQLite schema migration. |
+| **4. UI E2E** | Playwright + `axe-core` | `tests/ui/` | **5 specs / 11 tests** (passing; Desktop + Mobile `375×812` + WCAG 2.1 A/AA) | `< 60 s` | Core customer & workshop journeys (incl. payment resume, inline unpaid cancellation, login Show/Hide password toggle), WCAG 2.1 A/AA accessibility checks (`@axe-core/playwright`), and `375×812` Serbian mobile responsiveness. |
 
 **Measured & Enforced Quality Gates (`npm run test:coverage`):**
-- **Coverage Thresholds (Active & Passing):** Enforced via `@vitest/coverage-v8` on domain, validation, and core service files (`>= 85%` lines/statements/functions, `>= 80%` branches) — **Measured: `96.96%` Statements / `96.96%` Lines / `100%` Functions / `92.30%` Branches**.
-- **Contract Alignment (Active & Passing):** Zero undocumented endpoints or payload mismatches against `specs/001-bum-boxes-mvp/contracts/openapi.yaml` (`5/5` drift tests passing).
-- **Suite Stability:** `0%` flaky test rate across 3 consecutive CI runs (no `waitForTimeout` sleeps; deterministic selectors and isolated temp DBs).
+- **Coverage Thresholds (Active & Passing):** Enforced via `@vitest/coverage-v8` on domain, validation, and core service files (`>= 85%` lines/statements/functions, `>= 80%` branches) — **Measured: `97.05%` Statements / `97.05%` Lines / `100%` Functions / `93.00%` Branches**.
+- **Contract Alignment (Active & Passing):** Zero undocumented endpoints or payload mismatches against `specs/002-order-payment-resume-and-cancel/contracts/openapi.yaml` (`5/5` drift tests passing across all endpoints).
+- **Suite Stability:** `0%` flaky test rate across `93/93` tests (`0` `waitForTimeout` sleeps; deterministic selectors and isolated temp DBs).
 
 ---
 

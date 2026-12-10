@@ -57,7 +57,8 @@
   - [x] Run `/speckit-plan` (`plan.md`, `research.md`, `data-model.md`, `contracts/openapi.yaml`, `quickstart.md`)
   - [x] Run `/speckit-tasks` (`29` dependency-ordered, test-first tasks in `specs/002-order-payment-resume-and-cancel/tasks.md`)
   - [x] Run `/speckit-analyze` & apply remediations (`F2` staff `ordered → paid` guard, `C1`, `E1`, `F1`, `F3`)
-  - [ ] *(Next)* Run `/speckit-implement` + 4-layer QE Gate + Protected PR
+  - [x] Run `/speckit-implement` (`29/29` tasks) & pass full 4-layer QE Gate (`93/93` tests green, `97.05%` Stmts/Lines, `93.00%` Branches, `DEF-006` closed)
+  - [ ] *(Next)* Publish `002-order-payment-resume-and-cancel` via GitHub Desktop and merge PR #3 into protected `main`
 - [ ] **Phase 6: Feature `003` — Accurate Preset Capacities & Structured Custom Quotes (`003-pricing-v2-custom-quotes`)**
   - [ ] Standard `12` side / `16` center; Large `16` side / `25` center; Custom Quote Request → Workshop Price Approval → Customer Pay Link (closes `DEF-004`)
 - [ ] **Phase 7: Feature `004` — AI Gift Consultation Agent**
@@ -94,12 +95,12 @@
 
 ## 4. Immediate Next Steps (Start Here in Antigravity)
 
-1. **Review Feature `002` Specification (`specs/002-order-payment-resume-and-cancel/spec.md`):**
-   - Confirm `US1` (resume payment for `ordered` orders without duplicates), `US2` (cancel `ordered` orders from `/prati` and `/radionica`), and `US3` (Show/Hide password toggle on `/radionica/prijava`).
-2. **Proceed with Implementation for `002`:**
-   - Run `/speckit-implement` → 4-layer QE Gate + Protected PR into `main`.
-3. **Then Kick Off Feature `003` (`003-pricing-v2-custom-quotes`):**
-   - Accurate preset sweet capacities (`12/16` Standard, `16/25` Large) and Structured Custom Quote workflow.
+1. **Ship Feature `002` via Protected PR #3:**
+   - Publish branch `002-order-payment-resume-and-cancel` in GitHub Desktop, open PR #3 into `main`, wait for all 4 CI status checks to turn green, and merge.
+2. **Kick Off Feature `003` (`003-pricing-v2-custom-quotes`):**
+   - Accurate preset sweet capacities (`12/16` Standard, `16/25` Large) and Structured Custom Quote workflow (closing `DEF-004`).
+3. **Layer Feature `004` (AI Gift Consultation Agent):**
+   - Serbian AI gift assistant backed by Feature `003`'s REST catalog & quote APIs.
 
 ---
 
@@ -170,7 +171,7 @@
   - Published `docs/RELEASE_READINESS.md` giving **GO FOR RELEASE** for `001-bum-boxes-mvp` (`v1.0.0-mvp`) with `4/5` defects closed (`0` S1/S2 blockers) and `DEF-004` (`C1`) formally accepted for MVP and scheduled for Feature `003` (Hybrid plan: `002` payment resume & cancel + login toggle, `003` accurate preset capacities + Structured Custom Quotes, `004` AI Gift Consultation Agent).
   - Merged **PR #2** (`docs/mvp-release-readiness` → `main` @ `309e684`), formally closing MVP `001`.
 
-### Chapter 6: Feature `002` — Exploratory QA Catch, Constitution `v2.1.0` & Spec — In Progress
+### Chapter 6: Feature `002` — Payment Resume, Unpaid Cancellation & Login Password Toggle — Ready for PR
 - **Human Exploratory Walkthrough Catch (`DEF-006`, 2026-12-10):**
   - During the manual browser walkthrough of MVP `001`, owner discovered that `ordered` orders had no payment-resume button on `/prati` and clicking *"Pokušaj ponovo"* on `/potvrda` created a duplicate order instead of retrying payment on the existing `ordered` record.
   - Logged as `DEF-006` (`S2 Critical`) in `docs/DEFECT_LOG.md` (100% caught pre-production via Exploratory QA).
@@ -184,3 +185,13 @@
   - Generated `29` test-first tasks (`T001`–`T029`) organized across Setup, Foundational (`v1 → v2` SQLite migration + 5-state domain), `US1` (`DEF-006` payment resume), `US2` (customer & staff cancellation), `US3` (Show/Hide password toggle), and Phase 6 (OpenAPI drift, WCAG/mobile, full 4-layer gate).
 - **Pre-Implementation QA Audit (`/speckit-analyze`):**
   - `0 CRITICAL` issues; caught `1 HIGH` security gap (`F2`: staff `PATCH /api/staff/orders/:id/status` could have allowed `ordered → paid` without payment; fixed by adding `canStaffTransitionOrderStatus` to `order-state.ts`, `data-model.md`, and `tasks.md`) plus `4` refinements (`C1` `/potvrda` fallback, `E1` malformed/padded code tests, `F1` file count, `F3` OpenAPI validator sequencing).
+
+- **Implementation & Full 4-Layer QE Gate (`/speckit-implement`, `29/29` tasks — Verified 2026-12-10):**
+  - **Implemented Test-First across all 3 User Stories + Migration:** Atomic `v1 → v2` SQLite `CHECK` migration (`order-schema-migration.integration.test.ts`), `GET /api/orders/internal/by-code/:trackingCode` + `createPaymentSession` by `trackingCode` (`US1`), customer `POST /api/orders/track/:trackingCode/cancel` + staff `ordered → canceled` + `StatusStepper` canceled banner + inline `Potvrdi otkazivanje` / `Odustani` UI (`US2`), and accessible `Prikaži šifru` / `Sakrij šifru` toggle with `aria-pressed` on `/radionica/prijava` (`US3`).
+  - **QE Gate Results (`93/93` passing across `20` test files):**
+    - **Unit (`5` files, `32/32`):** incl. `order-state` (`5`-state + `canStaffTransitionOrderStatus`) and `payment-validation` (`createPaymentSessionSchema`).
+    - **Contract API (`6` files, `38/38`):** incl. `1:1` OpenAPI `v2.1.0` drift detection (`openapi-drift.contract.test.ts`), Security probes, and internal/cancel contracts.
+    - **Coverage (`@vitest/coverage-v8`):** **`97.05%` Stmts / `97.05%` Lines / `100%` Functions / `93.00%` Branches** (passing `85%/80%` gates).
+    - **Integration (`4` files, `12/12`):** real 4-service HTTP cluster, `v1 → v2` SQLite forward migration, zero-duplicate payment resume, cancellation blocking payment, and resilience tests.
+    - **UI E2E (`5` specs, `11/11`):** desktop Chromium + mobile `375×812` + WCAG 2.1 A/AA (`@axe-core/playwright`).
+  - **Defect Closure:** `DEF-006` marked **VERIFIED & CLOSED** in `docs/DEFECT_LOG.md` (`5/6` defects closed, `0` open defects, `DEF-004` deferred to Feature `003`).
