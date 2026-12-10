@@ -15,6 +15,8 @@ export default defineConfig({
       '/api/pricing': { target: catalogTarget, changeOrigin: true },
       '/api/orders': { target: orderTarget, changeOrigin: true },
       '/api/staff/orders': { target: orderTarget, changeOrigin: true },
+      '/api/quotes': { target: orderTarget, changeOrigin: true },
+      '/api/staff/quotes': { target: orderTarget, changeOrigin: true },
       '/api/payments': { target: paymentTarget, changeOrigin: true },
       '/api/staff/auth': { target: authTarget, changeOrigin: true }
     }

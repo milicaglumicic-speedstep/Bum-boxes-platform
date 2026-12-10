@@ -50,6 +50,11 @@ export function ConfiguratorPage() {
   }, []);
 
   useEffect(() => {
+    if (config.sizePreset === 'custom') {
+      setQuote(null);
+      setQuoteLoading(false);
+      return;
+    }
     let active = true;
     const timer = setTimeout(() => {
       setQuoteLoading(true);
@@ -86,6 +91,60 @@ export function ConfiguratorPage() {
     e.preventDefault();
     setErrorMessage(null);
     setErrorDetails(undefined);
+
+    if (config.sizePreset === 'custom') {
+      const dims = config.customDimensions;
+      const errors: ApiErrorDetail[] = [];
+      if (
+        !dims ||
+        !Number.isInteger(dims.lengthCm) ||
+        dims.lengthCm < 6 ||
+        dims.lengthCm > 30 ||
+        !Number.isInteger(dims.widthCm) ||
+        dims.widthCm < 6 ||
+        dims.widthCm > 30 ||
+        !Number.isInteger(dims.heightCm) ||
+        dims.heightCm < 6 ||
+        dims.heightCm > 30
+      ) {
+        errors.push({
+          field: 'customDimensions',
+          message: 'Sve prilagođene dimenzije (D, Š, V) moraju biti celi brojevi između 6 i 30 cm.'
+        });
+      }
+      if (!config.primaryColor.trim()) {
+        errors.push({ field: 'primaryColor', message: 'Unesite osnovnu boju kutije.' });
+      }
+      if (config.colorMode === 'two_tone' && !config.secondaryColor?.trim()) {
+        errors.push({ field: 'secondaryColor', message: 'Unesite drugu boju kutije.' });
+      }
+      if (
+        config.sideFillingType === 'decor_2d' &&
+        (!config.sideDecorDescription || config.sideDecorDescription.trim().length < 2)
+      ) {
+        errors.push({ field: 'sideDecorDescription', message: 'Opišite 2D ukrase za stranice.' });
+      }
+      if (
+        config.centerGiftType === 'personalized' &&
+        (!config.centerCustomDescription || config.centerCustomDescription.trim().length < 2)
+      ) {
+        errors.push({
+          field: 'centerCustomDescription',
+          message: 'Opišite personalizovani poklon ispod čepa.'
+        });
+      }
+      if (!Number.isInteger(config.quantity) || config.quantity < 1 || config.quantity > 50) {
+        errors.push({ field: 'quantity', message: 'Količina mora biti između 1 i 50.' });
+      }
+      if (errors.length > 0) {
+        setErrorMessage('Neispravni podaci u konfiguraciji.');
+        setErrorDetails(errors);
+        return;
+      }
+      navigate('/ponuda/zahtev');
+      return;
+    }
+
     try {
       const verifiedQuote = await apiClient.getPriceQuote(buildPayload(config));
       setQuote(verifiedQuote);
@@ -477,11 +536,17 @@ export function ConfiguratorPage() {
           </div>
 
           <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-            Nastavi na plaćanje →
+            {config.sizePreset === 'custom'
+              ? 'Pošalji zahtev za ponudu →'
+              : 'Nastavi na plaćanje →'}
           </button>
         </form>
 
-        <PriceSummaryCard quote={quote} loading={quoteLoading} />
+        <PriceSummaryCard
+          quote={quote}
+          loading={quoteLoading}
+          isCustom={config.sizePreset === 'custom'}
+        />
       </div>
     </div>
   );
