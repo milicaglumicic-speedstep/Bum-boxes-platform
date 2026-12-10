@@ -1,0 +1,212 @@
+openapi: 3.1.0
+info:
+  title: BUM Boxes Platform — Feature 003 Contracts (Preset Capacities v2 & Custom Quotes)
+  version: 3.0.0
+  description: >
+    Delta API contract for Feature 003: updated catalog-service preset capacities (12/16 Standard,
+    16/25 Large), rejection of unquoted custom orders, and structured custom_quotes endpoints on
+    order-service.
+
+servers:
+  - url: http://localhost:3001
+    description: catalog-service
+  - url: http://localhost:3002
+    description: order-service
+
+components:
+  securitySchemes:
+    staffSessionCookie:
+      type: apiKey
+      in: cookie
+      name: bum_staff_session
+
+  schemas:
+    QuoteStatus:
+      type: string
+      enum: [requested, quoted, accepted, declined]
+
+    PublicCustomQuote:
+      type: object
+      required: [quoteCode, status, boxConfig, quantity, createdAt, updatedAt]
+      properties:
+        quoteCode: { type: string, example: QT-2026-9A4C2E }
+        status: { $ref: '#/components/schemas/QuoteStatus' }
+        boxConfig: { type: object }
+        quantity: { type: integer }
+        quotedUnitPriceRsd: { type: [integer, "null"] }
+        quotedTotalPriceRsd: { type: [integer, "null"] }
+        workshopNote: { type: [string, "null"] }
+        orderTrackingCode: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    StaffCustomQuote:
+      allOf:
+        - $ref: '#/components/schemas/PublicCustomQuote'
+        - type: object
+          required: [id, customer]
+          properties:
+            id: { type: integer }
+            orderId: { type: [integer, "null"] }
+            customer:
+              type: object
+              required: [name, phone, email, address, city, postalCode]
+
+paths:
+  /api/pricing/quote:
+    post:
+      summary: "[catalog-service] Compute RSD quote for standard (12/16) or large (16/25); returns 400 CUSTOM_QUOTE_REQUIRED for custom"
+      responses:
+        '200': { description: Authoritative RSD quote }
+        '400': { description: Validation error or CUSTOM_QUOTE_REQUIRED }
+
+  /api/quotes:
+    post:
+      summary: "[order-service] Submit a Custom Quote Request (sizePreset must be 'custom')"
+      responses:
+        '201':
+          description: Custom quote created in 'requested' status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicCustomQuote' }
+        '400': { description: Validation error }
+
+  /api/quotes/{quoteCode}:
+    get:
+      summary: "[order-service] Public PII-stripped lookup of a custom quote by QT-YYYY-XXXXXX"
+      parameters:
+        - name: quoteCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Quote found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicCustomQuote' }
+        '400': { description: Malformed quote code }
+        '404': { description: Quote not found }
+
+  /api/quotes/{quoteCode}/accept:
+    post:
+      summary: "[order-service] Customer accepts a 'quoted' offer -> atomically transitions to 'accepted' and spawns Order in 'ordered' status"
+      parameters:
+        - name: quoteCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '201':
+          description: Quote accepted and linked Order created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [quote, order]
+                properties:
+                  quote: { $ref: '#/components/schemas/PublicCustomQuote' }
+                  order:
+                    type: object
+                    required: [id, trackingCode, status, unitPriceRsd, totalPriceRsd]
+        '400': { description: Quote not in 'quoted' status or malformed code }
+        '404': { description: Quote not found }
+
+  /api/quotes/{quoteCode}/decline:
+    post:
+      summary: "[order-service] Customer declines a 'quoted' offer (quoted -> declined)"
+      parameters:
+        - name: quoteCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Quote declined
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicCustomQuote' }
+        '400': { description: Illegal transition or malformed code }
+        '404': { description: Quote not found }
+
+  /api/staff/quotes:
+    get:
+      summary: "[order-service] List custom quote requests for authenticated staff (optional ?status=)"
+      security:
+        - staffSessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/QuoteStatus' }
+      responses:
+        '200':
+          description: Staff quote list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quotes:
+                    type: array
+                    items: { $ref: '#/components/schemas/StaffCustomQuote' }
+        '400': { description: Invalid status filter }
+        '401': { description: Staff authentication required }
+
+  /api/staff/quotes/{id}/quote:
+    patch:
+      summary: "[order-service] Workshop staff set authoritative unitPriceRsd + optional workshopNote (requested -> quoted)"
+      security:
+        - staffSessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unitPriceRsd]
+              properties:
+                unitPriceRsd: { type: integer, minimum: 500, maximum: 500000 }
+                workshopNote: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Quote priced and moved to 'quoted'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffCustomQuote' }
+        '400': { description: Validation error or illegal transition }
+        '401': { description: Staff authentication required }
+        '404': { description: Quote not found }
+
+  /api/staff/quotes/{id}/decline:
+    patch:
+      summary: "[order-service] Workshop staff decline a 'requested' custom quote (requested -> declined)"
+      security:
+        - staffSessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                workshopNote: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Quote declined
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffCustomQuote' }
+        '400': { description: Validation error or illegal transition }
+        '401': { description: Staff authentication required }
+        '404': { description: Quote not found }
