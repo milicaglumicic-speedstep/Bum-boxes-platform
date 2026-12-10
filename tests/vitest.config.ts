@@ -23,6 +23,7 @@ export default defineConfig({
         `${rootDir.replace(/\\/g, '/')}/services/catalog-service/src/services/pricing.service.ts`,
         `${rootDir.replace(/\\/g, '/')}/services/auth-service/src/services/password.service.ts`,
         `${rootDir.replace(/\\/g, '/')}/services/order-service/src/services/order.service.ts`,
+        `${rootDir.replace(/\\/g, '/')}/services/order-service/src/services/quote.service.ts`,
         `${rootDir.replace(/\\/g, '/')}/services/payment-service/src/services/payment.service.ts`
       ],
       thresholds: {

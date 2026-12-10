@@ -1,6 +1,6 @@
 # Defect & Escape Log — `bum-boxes-platform`
 
-**Feature / Scope:** `001-bum-boxes-mvp` → `002-order-payment-resume-and-cancel`  
+**Feature / Scope:** `001-bum-boxes-mvp` → `003-pricing-v2-custom-quotes`  
 **QA Governance Reference:** `docs/QA_STRATEGY.md` | **Constitution:** `.specify/memory/constitution.md` (`v2.1.0`)
 
 ---
@@ -24,6 +24,7 @@ This log serves as the repository's versioned **Defect & Escape Register**, comp
 | `DEF-004` | **S3 — Major** | **Custom box dimension pricing ambiguity (`C1` / `R-05`)**: `sizePreset === 'custom'` (`6–30 cm`) silently falls back to `large` sweet counts (`16` side / `18` center) | `/speckit-analyze` & QE Step 1 Audit | `catalog-service` / `order-service` / `frontend` | Custom-dimension pricing rule was omitted from `spec.md` Assumptions and `data-model.md`. | Resolved in **Feature `003` (`003-pricing-v2-custom-quotes`)**: updated Standard (`12` side / `16` center) & Large (`16` side / `25` center) capacities, rejected unquoted `custom` on `POST /api/pricing/quote` & `POST /api/orders` (`400 CUSTOM_QUOTE_REQUIRED`), and built full `custom_quotes` (`requested → quoted → accepted / declined`) workflow with 1-click customer Checkout/Pay Link. | Multi-layer unit, contract (incl. OpenAPI drift), integration, and Playwright E2E regression tests. | **VERIFIED & CLOSED** *(verified 2026-12-10 across all 4 test layers: `103/103` passing)* |
 | `DEF-005` | **S4 — Minor** | **OpenAPI contract doc drift after `DEF-003` fix**: `specs/001-bum-boxes-mvp/contracts/openapi.yaml` did not yet document `GET /api/orders/internal/:id`, `GET /api/health`, `429` login rate-limiting, or updated `POST /api/payments/sessions` contract | QE Independent Review of `DEF-003` | `specs/001-bum-boxes-mvp/contracts/openapi.yaml` | Contract YAML was not updated alongside endpoint changes. | Synced `openapi.yaml` across all 4 microservices (`GET /api/health`, `GET /api/orders/internal/:id`, `POST /api/payments/sessions`, `StaffUser` schemas, `429` + `ErrorResponse` envelopes). | Automated 1:1 endpoint inventory & response schema validation in `tests/contract/openapi-drift.contract.test.ts`. | **VERIFIED & CLOSED** *(verified 2026-12-09: `5/5` OpenAPI drift checks passing)* |
 | `DEF-006` | **S2 — Critical** | **Unpaid (`ordered`) orders cannot resume payment from `/prati`, and *"Pokušaj ponovo"* on `/potvrda` creates a duplicate order**: Customers whose payment failed/canceled have no way to pay an existing `ordered` record from Order Tracking, and retrying via `/placanje` submits a brand-new `POST /api/orders` leaving the original `ordered` record orphaned | Exploratory (Human Walkthrough — 2026-12-10) | `frontend` (`TrackingPage.tsx`, `ConfirmationPage.tsx`) / `order-service` / `payment-service` | Automated UI tests only checked that failed payment stayed `ordered` and showed a retry link; they did not assert that retrying reuses the same `orderId` or that `/prati` provides a payment-resume action. | Added internal `GET /api/orders/internal/by-code/:trackingCode`, extended `POST /api/payments/sessions` to accept `trackingCode` (authoritative amount/status), converted *"Pokušaj ponovo"* on `/potvrda` to resume existing session (with `/prati` fallback), and added **"Plati porudžbinu"** on `/prati`. Regression tests in `payment-validation.unit.test.ts`, `order-service.contract.test.ts`, `payment-service.contract.test.ts`, `checkout-to-paid.integration.test.ts`, `checkout-payment.spec.ts`, and `order-tracking.spec.ts`. | Exploratory QA charter + unit/contract/integration/E2E tests asserting order count stays `1` across failed-payment → retry → paid. | **VERIFIED & CLOSED** *(verified 2026-12-10 across all 4 test layers: `93/93` passing)* |
+| `DEF-007` | **S4 — Minor** | **OpenAPI `v2.2.0` missing `QuoteStatus`, `PublicCustomQuote`, and `StaffCustomQuote` component schemas & quote schema drift assertions**: Feature `003` added 7 custom-quote endpoints referencing those `$ref`s without defining them under `components.schemas` or calling `assertMatchesOpenApiResponse` on them | Independent QE Cross-Review (Feature `003` / PR #10 — 2026-12-10) | `specs/003-pricing-v2-custom-quotes/contracts/openapi.yaml` / `tests/contract` | Feature `003` checked route inventory (`1:1`) in `openapi-drift.contract.test.ts` without calling `assertMatchesOpenApiResponse` on the 7 new `/api/quotes*` and `/api/staff/quotes*` routes, leaving broken `$ref` definitions undetected. | Defined `QuoteStatus`, `PublicCustomQuote`, and `StaffCustomQuote` in `specs/003-pricing-v2-custom-quotes/contracts/openapi.yaml`, and added live response schema assertions for all 7 custom-quote endpoints in `tests/contract/openapi-drift.contract.test.ts`. | `openapi-drift.contract.test.ts` (`6/6`) validating every endpoint's live JSON response against `components.schemas` on every PR. | **VERIFIED & CLOSED** *(verified 2026-12-10 across all 4 test layers: `106/106` passing)* |
 
 ---
 
@@ -31,12 +32,12 @@ This log serves as the repository's versioned **Defect & Escape Register**, comp
 
 | Metric | Count | Notes |
 | --- | --- | --- |
-| **Total Logged Defects** | **6** | `DEF-001` through `DEF-006` |
-| **Verified & Closed** | **6** | `DEF-001`, `DEF-002`, `DEF-003` (`C2`), `DEF-004` (`C1`), `DEF-005`, `DEF-006` |
+| **Total Logged Defects** | **7** | `DEF-001` through `DEF-007` |
+| **Verified & Closed** | **7** | `DEF-001` through `DEF-007` (100% closed) |
 | **Fixed (Pending Final Test Run)** | **0** | All fixed defects verified across full 4-layer gate |
 | **Accepted Risk (Deferred)** | **0** | All deferred items resolved |
 | **Open** | **0** | Zero open defects remaining across Features `001`–`003` |
-| **Stage Detected Breakdown** | `6/6` Pre-Production | Spec/Analyze + QE Audit (`4`), Pre-Commit Audit (`1`), Human Exploratory (`1`), **Production Escapes: `0`** |
+| **Stage Detected Breakdown** | `7/7` Pre-Production | Spec/Analyze + QE Audit (`5`), Pre-Commit Audit (`1`), Human Exploratory (`1`), **Production Escapes: `0`** |
 
 ---
 

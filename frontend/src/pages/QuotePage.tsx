@@ -11,6 +11,7 @@ export function QuotePage() {
   const [quote, setQuote] = useState<PublicCustomQuote | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [confirmingDecline, setConfirmingDecline] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -21,6 +22,7 @@ export function QuotePage() {
     }
     setLoading(true);
     setError(null);
+    setConfirmingDecline(false);
     apiClient
       .getPublicQuote(quoteCode)
       .then(setQuote)
@@ -58,6 +60,7 @@ export function QuotePage() {
     try {
       const updated = await apiClient.declineQuote(quote.quoteCode);
       setQuote(updated);
+      setConfirmingDecline(false);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Nije moguće odbiti ponudu.');
     } finally {
@@ -165,23 +168,64 @@ export function QuotePage() {
           )}
 
           {quote.status === 'quoted' && (
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={handleAcceptAndPay}
-              >
-                {busy ? 'Kreiranje porudžbine...' : 'Prihvati i plati →'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={busy}
-                onClick={handleDecline}
-              >
-                Odbij ponudu
-              </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={handleAcceptAndPay}
+                >
+                  {busy ? 'Kreiranje porudžbine...' : 'Prihvati i plati →'}
+                </button>
+                {!confirmingDecline && (
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={busy}
+                    onClick={() => setConfirmingDecline(true)}
+                  >
+                    Odbij ponudu
+                  </button>
+                )}
+              </div>
+              {confirmingDecline && (
+                <div
+                  role="region"
+                  aria-label="Potvrda odbijanja ponude"
+                  style={{
+                    display: 'flex',
+                    gap: '0.75rem',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.75rem 1rem',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(240, 106, 106, 0.45)',
+                    background: 'rgba(240, 106, 106, 0.08)'
+                  }}
+                >
+                  <span>Da li ste sigurni da želite da odbijete ovu ponudu?</span>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      disabled={busy}
+                      onClick={handleDecline}
+                    >
+                      Potvrdi odbijanje
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={busy}
+                      onClick={() => setConfirmingDecline(false)}
+                    >
+                      Odustani
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
