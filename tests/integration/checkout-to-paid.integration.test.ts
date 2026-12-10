@@ -47,7 +47,7 @@ describe('Integration: checkout -> catalog pricing -> ordered -> payment -> paid
       totalPriceRsd: number;
     };
     expect(order.status).toBe('ordered');
-    expect(order.totalPriceRsd).toBe(8200);
+    expect(order.totalPriceRsd).toBe(8400);
 
     const sessionRes = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
       method: 'POST',
@@ -127,9 +127,9 @@ describe('Integration: checkout -> catalog pricing -> ordered -> payment -> paid
       trackingCode: string;
       totalPriceRsd: number;
     };
-    expect(order.totalPriceRsd).toBe(8200);
+    expect(order.totalPriceRsd).toBe(8400);
 
-    // Client attempts to tamper with amountRsd (50 instead of 8200) and trackingCode
+    // Client attempts to tamper with amountRsd (50 instead of 8400) and trackingCode
     const sessionRes = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -146,9 +146,9 @@ describe('Integration: checkout -> catalog pricing -> ordered -> payment -> paid
       trackingCode: string;
       checkoutUrl: string;
     };
-    expect(session.amountRsd).toBe(8200);
+    expect(session.amountRsd).toBe(8400);
     expect(session.trackingCode).toBe(order.trackingCode);
-    expect(session.checkoutUrl).toContain('amount_rsd=8200');
+    expect(session.checkoutUrl).toContain('amount_rsd=8400');
 
     // Confirm payment -> order becomes 'paid'
     const confirmRes = await fetch(`${cluster.urls.payment}/api/payments/confirm`, {
