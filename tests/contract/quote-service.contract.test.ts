@@ -159,4 +159,80 @@ describe('order-service Custom Quotes API contract', () => {
     expect(custDeclined.status).toBe(200);
     expect(custDeclined.body.status).toBe('declined');
   });
+
+  it('rejects invalid staff filters, unknown IDs/codes, invalid transitions, and duplicate transitions (400/404)', async () => {
+    const qReq = await request(instance.app).post('/api/quotes').send(validCustomPayload);
+    const reqCode = qReq.body.quoteCode as string;
+
+    // Customer cannot decline a requested quote before staff quotes price
+    const earlyCustomerDecline = await request(instance.app).post(`/api/quotes/${reqCode}/decline`);
+    expect(earlyCustomerDecline.status).toBe(400);
+    expect(earlyCustomerDecline.body.error.code).toBe('INVALID_QUOTE_TRANSITION');
+
+    // Malformed & missing quoteCode paths
+    const badAcceptCode = await request(instance.app).post('/api/quotes/not-valid/accept');
+    expect(badAcceptCode.status).toBe(400);
+    const missingAccept = await request(instance.app).post('/api/quotes/QT-2026-ZZZZZZ/accept');
+    expect(missingAccept.status).toBe(404);
+    const missingDecline = await request(instance.app).post('/api/quotes/QT-2026-ZZZZZZ/decline');
+    expect(missingDecline.status).toBe(404);
+
+    // Invalid staff status filter & IDs
+    const badFilter = await request(instance.app)
+      .get('/api/staff/quotes?status=pending')
+      .set('Cookie', validStaffCookie);
+    expect(badFilter.status).toBe(400);
+
+    const badQuoteId = await request(instance.app)
+      .patch('/api/staff/quotes/abc/quote')
+      .set('Cookie', validStaffCookie)
+      .send({ unitPriceRsd: 3500 });
+    expect(badQuoteId.status).toBe(400);
+
+    const missingStaffQuote = await request(instance.app)
+      .patch('/api/staff/quotes/999999/quote')
+      .set('Cookie', validStaffCookie)
+      .send({ unitPriceRsd: 3500 });
+    expect(missingStaffQuote.status).toBe(404);
+
+    const missingStaffDecline = await request(instance.app)
+      .patch('/api/staff/quotes/999999/decline')
+      .set('Cookie', validStaffCookie)
+      .send({});
+    expect(missingStaffDecline.status).toBe(404);
+
+    // Locate requested quote ID, price it without workshopNote, then test transition guards
+    const listRes = await request(instance.app)
+      .get('/api/staff/quotes?status=requested')
+      .set('Cookie', validStaffCookie);
+    const row = (listRes.body.quotes as Array<{ id: number; quoteCode: string }>).find(
+      (q) => q.quoteCode === reqCode
+    )!;
+
+    const pricedNoNote = await request(instance.app)
+      .patch(`/api/staff/quotes/${row.id}/quote`)
+      .set('Cookie', validStaffCookie)
+      .send({ unitPriceRsd: 3500 });
+    expect(pricedNoNote.status).toBe(200);
+    expect(pricedNoNote.body.workshopNote).toBeNull();
+
+    // Staff cannot re-quote an already quoted offer
+    const reQuote = await request(instance.app)
+      .patch(`/api/staff/quotes/${row.id}/quote`)
+      .set('Cookie', validStaffCookie)
+      .send({ unitPriceRsd: 3600 });
+    expect(reQuote.status).toBe(400);
+    expect(reQuote.body.error.code).toBe('INVALID_QUOTE_TRANSITION');
+
+    // Customer accepts -> staff cannot decline after acceptance
+    const accepted = await request(instance.app).post(`/api/quotes/${reqCode}/accept`);
+    expect(accepted.status).toBe(201);
+
+    const declineAccepted = await request(instance.app)
+      .patch(`/api/staff/quotes/${row.id}/decline`)
+      .set('Cookie', validStaffCookie)
+      .send({});
+    expect(declineAccepted.status).toBe(400);
+    expect(declineAccepted.body.error.code).toBe('INVALID_QUOTE_TRANSITION');
+  });
 });

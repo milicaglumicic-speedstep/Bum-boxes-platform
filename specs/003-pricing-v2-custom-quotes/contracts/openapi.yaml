@@ -1,6 +1,6 @@
 ﻿openapi: 3.1.0
 info:
-  title: BUM Boxes Platform â€” Microservices REST Contracts (v2.2.0)
+  title: BUM Boxes Platform — Microservices REST Contracts (v2.2.0)
   version: 2.2.0
   description: >
     Canonical HTTP/REST API contracts across all 4 microservices
@@ -152,6 +152,45 @@ components:
         trackingCode: { type: string }
         status: { $ref: '#/components/schemas/OrderStatus' }
         totalPriceRsd: { type: integer }
+
+    QuoteStatus:
+      type: string
+      enum: [requested, quoted, accepted, declined]
+
+    PublicCustomQuote:
+      type: object
+      required:
+        - quoteCode
+        - status
+        - boxConfig
+        - quantity
+        - quotedUnitPriceRsd
+        - quotedTotalPriceRsd
+        - workshopNote
+        - orderTrackingCode
+        - createdAt
+        - updatedAt
+      properties:
+        quoteCode: { type: string, example: QT-2026-AB12CD }
+        status: { $ref: '#/components/schemas/QuoteStatus' }
+        boxConfig: { $ref: '#/components/schemas/BoxConfiguration' }
+        quantity: { type: integer }
+        quotedUnitPriceRsd: { type: [integer, "null"] }
+        quotedTotalPriceRsd: { type: [integer, "null"] }
+        workshopNote: { type: [string, "null"] }
+        orderTrackingCode: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    StaffCustomQuote:
+      allOf:
+        - $ref: '#/components/schemas/PublicCustomQuote'
+        - type: object
+          required: [id, orderId, customer]
+          properties:
+            id: { type: integer }
+            orderId: { type: [integer, "null"] }
+            customer: { $ref: '#/components/schemas/CustomerDetails' }
 
 paths:
   # --- shared health endpoint (all 4 services) ---

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const PUBLIC_ROUTES = ['/', '/konfigurator', '/prati', '/radionica/prijava'] as const;
+const PUBLIC_ROUTES = ['/', '/konfigurator', '/ponuda/zahtev', '/prati', '/radionica/prijava'] as const;
 
 test.describe('QE Non-Functional: Accessibility (WCAG 2.1 A/AA) & Mobile Viewport (R-06)', () => {
   test('has zero critical or serious WCAG 2.1 A/AA violations on core public and staff-login pages', async ({

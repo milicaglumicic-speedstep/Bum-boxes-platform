@@ -50,7 +50,7 @@
   - [x] **QE Step 4:** Add Vitest coverage thresholds & OpenAPI contract drift detection (`96.96%` lines/stmts, `92.30%` branches, `71/71` tests green)
   - [x] **QE Step 5:** Add microservice resilience, accessibility (`@axe-core/playwright`), and mobile `375×812` UI tests (`77/77` tests green) + `.github/pull_request_template.md`
   - [x] **QE Step 6:** Enable GitHub Ruleset protection on `main`, merge PR #1 (`feat/qe-step5-resilience-a11y` → `main`), and publish QE Release Readiness Sign-Off (`docs/RELEASE_READINESS.md`)
-- [ ] **Phase 5: Feature `002` — Payment Resume, Unpaid Cancellation & Login Password Toggle (`002-order-payment-resume-and-cancel`)**
+- [x] **Phase 5: Feature `002` — Payment Resume, Unpaid Cancellation & Login Password Toggle (`002-order-payment-resume-and-cancel`)**
   - [x] Log Human Exploratory Defect `DEF-006` in `docs/DEFECT_LOG.md`
   - [x] Amend Constitution `.specify/memory/constitution.md` to `v2.1.0` (add `401` + terminal unpaid cancellation `ordered → canceled`)
   - [x] Run `/speckit-specify` for `002-order-payment-resume-and-cancel` (`spec.md` + quality checklist)
@@ -58,9 +58,10 @@
   - [x] Run `/speckit-tasks` (`29` dependency-ordered, test-first tasks in `specs/002-order-payment-resume-and-cancel/tasks.md`)
   - [x] Run `/speckit-analyze` & apply remediations (`F2` staff `ordered → paid` guard, `C1`, `E1`, `F1`, `F3`)
   - [x] Run `/speckit-implement` (`29/29` tasks) & pass full 4-layer QE Gate (`93/93` tests green, `97.05%` Stmts/Lines, `93.00%` Branches, `DEF-006` closed)
-  - [ ] *(Next)* Publish `002-order-payment-resume-and-cancel` via GitHub Desktop and merge PR #3 into protected `main`
-- [ ] **Phase 6: Feature `003` — Accurate Preset Capacities & Structured Custom Quotes (`003-pricing-v2-custom-quotes`)**
-  - [ ] Standard `12` side / `16` center; Large `16` side / `25` center; Custom Quote Request → Workshop Price Approval → Customer Pay Link (closes `DEF-004`)
+  - [x] Merged **PR #9** (`002-order-payment-resume-and-cancel` → `main` @ `deec7c6`, all 4 CI checks green)
+- [x] **Phase 6: Feature `003` — Accurate Preset Capacities & Structured Custom Quotes (`003-pricing-v2-custom-quotes`)**
+  - [x] Standard `12` side / `16` center; Large `16` side / `25` center; Custom Quote Request → Workshop Price Approval → Customer Pay Link (merged **PR #10** @ `11083bd`, closes `DEF-004` / Issue `#6`)
+  - [x] Independent QE Cross-Review & Hardening PR (`quote.service.ts` coverage gate, OpenAPI `v2.2.0` schemas fixing `DEF-007`, `/ponuda/zahtev` WCAG/mobile checks, inline decline confirmation, `106/106` tests green)
 - [ ] **Phase 7: Feature `004` — AI Gift Consultation Agent**
   - [ ] Layer Serbian AI gift assistant on top of Feature `003`'s deterministic catalog & custom-quote REST APIs (with prompt-injection & accuracy evals)
 
@@ -95,12 +96,10 @@
 
 ## 4. Immediate Next Steps (Start Here in Antigravity)
 
-1. **Ship Feature `002` via Protected PR #3:**
-   - Publish branch `002-order-payment-resume-and-cancel` in GitHub Desktop, open PR #3 into `main`, wait for all 4 CI status checks to turn green, and merge.
-2. **Kick Off Feature `003` (`003-pricing-v2-custom-quotes`):**
-   - Accurate preset sweet capacities (`12/16` Standard, `16/25` Large) and Structured Custom Quote workflow (closing `DEF-004`).
-3. **Layer Feature `004` (AI Gift Consultation Agent):**
-   - Serbian AI gift assistant backed by Feature `003`'s REST catalog & quote APIs.
+1. **Human Exploratory QA Walkthrough (Features `002` + `003`):**
+   - Run through payment resume (`/potvrda` retry & `/prati` **"Plati porudžbinu"**), unpaid order cancellation, staff login Show/Hide password toggle, updated `12/16` & `16/25` preset prices, and Custom Quote Request → Workshop Quote Approval → 1-Click Pay/Decline in the live browser.
+2. **Kick Off Feature `004` (`004-ai-gift-consultation-agent`):**
+   - Run `/speckit-specify` to layer a Serbian AI gift consultation assistant on top of Feature `003`'s deterministic catalog and custom-quote REST APIs (paired with prompt-injection & hallucination evals).
 
 ---
 
@@ -171,7 +170,7 @@
   - Published `docs/RELEASE_READINESS.md` giving **GO FOR RELEASE** for `001-bum-boxes-mvp` (`v1.0.0-mvp`) with `4/5` defects closed (`0` S1/S2 blockers) and `DEF-004` (`C1`) formally accepted for MVP and scheduled for Feature `003` (Hybrid plan: `002` payment resume & cancel + login toggle, `003` accurate preset capacities + Structured Custom Quotes, `004` AI Gift Consultation Agent).
   - Merged **PR #2** (`docs/mvp-release-readiness` → `main` @ `309e684`), formally closing MVP `001`.
 
-### Chapter 6: Feature `002` — Payment Resume, Unpaid Cancellation & Login Password Toggle — Ready for PR
+### Chapter 6: Feature `002` — Payment Resume, Unpaid Cancellation & Login Password Toggle — Completed (`PR #9`)
 - **Human Exploratory Walkthrough Catch (`DEF-006`, 2026-12-10):**
   - During the manual browser walkthrough of MVP `001`, owner discovered that `ordered` orders had no payment-resume button on `/prati` and clicking *"Pokušaj ponovo"* on `/potvrda` created a duplicate order instead of retrying payment on the existing `ordered` record.
   - Logged as `DEF-006` (`S2 Critical`) in `docs/DEFECT_LOG.md` (100% caught pre-production via Exploratory QA).
@@ -195,3 +194,15 @@
     - **Integration (`4` files, `12/12`):** real 4-service HTTP cluster, `v1 → v2` SQLite forward migration, zero-duplicate payment resume, cancellation blocking payment, and resilience tests.
     - **UI E2E (`5` specs, `11/11`):** desktop Chromium + mobile `375×812` + WCAG 2.1 A/AA (`@axe-core/playwright`).
   - **Defect Closure:** `DEF-006` marked **VERIFIED & CLOSED** in `docs/DEFECT_LOG.md` (`5/6` defects closed, `0` open defects, `DEF-004` deferred to Feature `003`).
+  - **Shipped (`PR #9` → `main` @ `deec7c6`, 2026-12-10):** Synced with `origin/main` (`65ccf06`) cleanly and merged with all 4 GitHub Actions CI checks green.
+
+### Chapter 7: Feature `003` Delivery & Independent QE Cross-Review (`PR #10` + Hardening PR) — Completed
+- **Feature `003` (`003-pricing-v2-custom-quotes`, `PR #10` → `main` @ `11083bd`, Closes `DEF-004` / Issue `#6`):**
+  - Updated `catalog_pricing_rules` & `pricing.service.ts` to accurate capacities (`12` side / `16` center for Standard; `16` side / `25` center for Large) and rejected direct pricing/ordering on `custom` (`6–30 cm`) dimensions with `400 CUSTOM_QUOTE_REQUIRED`.
+  - Built end-to-end Structured Custom Quotes (`custom_quotes` SQLite table, `requested → quoted → accepted / declined` state machine, PII-stripped `GET /api/quotes/:quoteCode`, `401`-guarded `/api/staff/quotes*`, atomic `BEGIN IMMEDIATE` `acceptAndCreateOrder` transaction, `/ponuda/zahtev`, `/ponuda/:quoteCode`, and Workshop Quotes UI).
+- **Independent QE Cross-Review & Hardening (`chore/qe-003-audit-hardening`, `2026-12-10`):**
+  - **Defect Caught (`DEF-007`):** Adding live `assertMatchesOpenApiResponse` checks for the 7 new custom-quote routes in `tests/contract/openapi-drift.contract.test.ts` caught missing `QuoteStatus`, `PublicCustomQuote`, and `StaffCustomQuote` definitions in `specs/003-pricing-v2-custom-quotes/contracts/openapi.yaml` (`v2.2.0`). Fixed and verified across all 4 layers.
+  - **Additional Hardening Applied:** Added `services/order-service/src/services/quote.service.ts` to `tests/vitest.config.ts` `coverage.include` with expanded negative contract tests, added `/ponuda/zahtev` to WCAG 2.1 A/AA & `375×812` mobile tests (`tests/ui/a11y-mobile.spec.ts`), added inline customer confirmation (`Potvrdi odbijanje` / `Odustani`) to `Odbij ponudu` in `frontend/src/pages/QuotePage.tsx`, and untracked `frontend/tsconfig.tsbuildinfo` via `.gitignore` (`*.tsbuildinfo`).
+  - **Final 4-Layer Gate (`106/106` passing across `24` test files):**
+    - **Unit (`6` files, `35/35`)**, **Contract API (`7` files, `45/45` incl. `6/6` OpenAPI `v2.2.0` drift)**, **Integration (`5` files, `13/13`)**, **UI E2E (`6` specs, `13/13`)**.
+    - **Measured Coverage (`@vitest/coverage-v8`, incl. `quote.service.ts`):** **`95.79%` Stmts / `95.79%` Lines / `100%` Functions / `86.45%` Branches** (`quote.service.ts`: `91.66%` Lines, `82.92%` Branches).
