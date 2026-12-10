@@ -5,17 +5,17 @@ export const SIZE_PRESETS = [
   {
     id: 'standard',
     label: 'Standardna — 11 × 8 × 10 cm',
-    description: 'Kompaktna veličina za prirodnu kozmetiku, nakit, sat ili slatki paket.'
+    description: '12 slatkiša na stranicama (3×4) + 16 slatkiša u sredini ili kozmetika/poklon.'
   },
   {
     id: 'large',
     label: 'Veća — 15 × 15 × 12 cm',
-    description: 'Prostrana kutija za veće poklone, bogate slatke pakete i kombo setove.'
+    description: '16 slatkiša na stranicama (4×4) + 25 slatkiša u sredini za bogate poklon setove.'
   },
   {
     id: 'custom',
     label: 'Custom (unesi D × Š × V)',
-    description: 'Prilagođene dimenzije od 6 do 30 cm po stranici.'
+    description: 'Prilagođene dimenzije 6–30 cm po stranici — cena na upit preko radionice.'
   }
 ] as const;
 

@@ -13,10 +13,10 @@ const DEFAULT_PRICING_RULES = [
   { rule_key: 'decor_2d_rsd', rule_value: 250 },
   { rule_key: 'cosmetics_combo_rsd', rule_value: 1900 },
   { rule_key: 'rounding_step_rsd', rule_value: 50 },
-  { rule_key: 'standard_side_count', rule_value: 8 },
-  { rule_key: 'standard_center_count', rule_value: 10 },
+  { rule_key: 'standard_side_count', rule_value: 12 },
+  { rule_key: 'standard_center_count', rule_value: 16 },
   { rule_key: 'large_side_count', rule_value: 16 },
-  { rule_key: 'large_center_count', rule_value: 18 }
+  { rule_key: 'large_center_count', rule_value: 25 }
 ] as const;
 
 export function seedCatalog(db: DatabaseSync): void {
@@ -29,12 +29,13 @@ export function seedCatalog(db: DatabaseSync): void {
     insertSweet.run(sweet.id, sweet.name, sweet.price_per_kg_rsd, sweet.weight_grams);
   }
 
-  const insertRule = db.prepare(`
-    INSERT OR IGNORE INTO catalog_pricing_rules (rule_key, rule_value)
+  const upsertRule = db.prepare(`
+    INSERT INTO catalog_pricing_rules (rule_key, rule_value)
     VALUES (?, ?)
+    ON CONFLICT(rule_key) DO UPDATE SET rule_value = excluded.rule_value
   `);
 
   for (const rule of DEFAULT_PRICING_RULES) {
-    insertRule.run(rule.rule_key, rule.rule_value);
+    upsertRule.run(rule.rule_key, rule.rule_value);
   }
 }

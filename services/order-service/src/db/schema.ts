@@ -54,4 +54,34 @@ export function initSchema(db: DatabaseSync): void {
       throw err;
     }
   }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS custom_quotes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      quote_code TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'requested'
+        CHECK (status IN ('requested', 'quoted', 'accepted', 'declined')),
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT NOT NULL,
+      customer_email TEXT NOT NULL,
+      delivery_address TEXT NOT NULL,
+      delivery_city TEXT NOT NULL,
+      delivery_postal_code TEXT NOT NULL,
+      box_config_json TEXT NOT NULL,
+      quantity INTEGER NOT NULL CHECK (quantity >= 1 AND quantity <= 50),
+      quoted_unit_price_rsd INTEGER NULL
+        CHECK (quoted_unit_price_rsd IS NULL OR quoted_unit_price_rsd >= 500),
+      quoted_total_price_rsd INTEGER NULL
+        CHECK (quoted_total_price_rsd IS NULL OR quoted_total_price_rsd >= 500),
+      workshop_note TEXT NULL,
+      order_id INTEGER NULL UNIQUE REFERENCES orders(id),
+      order_tracking_code TEXT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_custom_quotes_code ON custom_quotes(quote_code);
+    CREATE INDEX IF NOT EXISTS idx_custom_quotes_status ON custom_quotes(status);
+    CREATE INDEX IF NOT EXISTS idx_custom_quotes_created_at ON custom_quotes(created_at DESC);
+  `);
 }

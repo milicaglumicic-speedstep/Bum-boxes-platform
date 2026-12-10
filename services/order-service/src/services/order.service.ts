@@ -85,6 +85,13 @@ export class OrderService {
     unitPriceRsd: number;
     totalPriceRsd: number;
   }> {
+    if (input.boxConfig.sizePreset === 'custom') {
+      throw new AppError(
+        400,
+        'CUSTOM_QUOTE_REQUIRED',
+        'Za prilagođene dimenzije (6–30 cm) prvo pošaljite zahtev za ponudu u radionici.'
+      );
+    }
     const quote = await this.catalogClient.getQuote(input.boxConfig);
     const now = new Date().toISOString();
 
