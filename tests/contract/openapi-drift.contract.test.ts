@@ -24,7 +24,12 @@ describe('OpenAPI Contract Drift Detection (all 4 microservices)', () => {
   const validStaffCookie = 'bum_staff_session=valid-staff-token';
   const orderRecords = new Map<
     number,
-    { id: number; trackingCode: string; status: 'ordered' | 'paid' | 'created' | 'shipped'; totalPriceRsd: number }
+    {
+      id: number;
+      trackingCode: string;
+      status: 'ordered' | 'paid' | 'created' | 'shipped' | 'canceled';
+      totalPriceRsd: number;
+    }
   >();
 
   beforeAll(() => {
@@ -68,6 +73,14 @@ describe('OpenAPI Contract Drift Detection (all 4 microservices)', () => {
           }
           return found;
         },
+        getOrderForPaymentByCode: async (trackingCode: string) => {
+          const normalized = trackingCode.trim().toUpperCase();
+          const found = [...orderRecords.values()].find((o) => o.trackingCode === normalized);
+          if (!found) {
+            throw new PaymentAppError(404, 'ORDER_NOT_FOUND', 'Porudžbina nije pronađena.');
+          }
+          return found;
+        },
         markOrderPaid: async (orderId: number) => {
           const found = orderRecords.get(orderId);
           if (found) found.status = 'paid';
@@ -84,7 +97,7 @@ describe('OpenAPI Contract Drift Detection (all 4 microservices)', () => {
     authApp.db.close();
   });
 
-  it('matches endpoint inventory 1:1 between live Express apps and specs/001-bum-boxes-mvp/contracts/openapi.yaml', () => {
+  it('matches endpoint inventory 1:1 between live Express apps and specs/002-order-payment-resume-and-cancel/contracts/openapi.yaml', () => {
     const liveRoutes = new Set<string>();
     for (const instance of [catalogApp, orderApp, paymentApp, authApp]) {
       for (const route of extractExpressRoutes(instance.app)) {
@@ -197,6 +210,111 @@ describe('OpenAPI Contract Drift Detection (all 4 microservices)', () => {
     expect(internalOk.status).toBe(200);
     assertMatchesOpenApiResponse(spec, '/api/orders/internal/{id}', 'get', 200, internalOk.body);
 
+    const internalByCodeUnauth = await request(orderApp.app).get(
+      `/api/orders/internal/by-code/${trackingCode}`
+    );
+    expect(internalByCodeUnauth.status).toBe(401);
+    assertMatchesOpenApiResponse(
+      spec,
+      '/api/orders/internal/by-code/{trackingCode}',
+      'get',
+      401,
+      internalByCodeUnauth.body
+    );
+
+    const internalByCodeOk = await request(orderApp.app)
+      .get(`/api/orders/internal/by-code/${trackingCode}`)
+      .set('x-internal-service-key', internalKey);
+    expect(internalByCodeOk.status).toBe(200);
+    assertMatchesOpenApiResponse(
+      spec,
+      '/api/orders/internal/by-code/{trackingCode}',
+      'get',
+      200,
+      internalByCodeOk.body
+    );
+
+    const internalByCodeMissing = await request(orderApp.app)
+      .get('/api/orders/internal/by-code/BUM-2026-ZZZZZZ')
+      .set('x-internal-service-key', internalKey);
+    expect(internalByCodeMissing.status).toBe(404);
+    assertMatchesOpenApiResponse(
+      spec,
+      '/api/orders/internal/by-code/{trackingCode}',
+      'get',
+      404,
+      internalByCodeMissing.body
+    );
+
+    // Cancel flow on fresh ordered orders (customer + staff)
+    const cancelTargetCustomer = await request(orderApp.app).post('/api/orders').send(validOrderPayload);
+    const cancelCodeCustomer = cancelTargetCustomer.body.trackingCode as string;
+
+    const customerCanceled = await request(orderApp.app).post(
+      `/api/orders/track/${cancelCodeCustomer}/cancel`
+    );
+    expect(customerCanceled.status).toBe(200);
+    assertMatchesOpenApiResponse(
+      spec,
+      '/api/orders/track/{trackingCode}/cancel',
+      'post',
+      200,
+      customerCanceled.body
+    );
+
+    const customerCancelAgain = await request(orderApp.app).post(
+      `/api/orders/track/${cancelCodeCustomer}/cancel`
+    );
+    expect(customerCancelAgain.status).toBe(400);
+    assertMatchesOpenApiResponse(
+      spec,
+      '/api/orders/track/{trackingCode}/cancel',
+      'post',
+      400,
+      customerCancelAgain.body
+    );
+
+    const customerCancelMissing = await request(orderApp.app).post(
+      '/api/orders/track/BUM-2026-ZZZZZZ/cancel'
+    );
+    expect(customerCancelMissing.status).toBe(404);
+    assertMatchesOpenApiResponse(
+      spec,
+      '/api/orders/track/{trackingCode}/cancel',
+      'post',
+      404,
+      customerCancelMissing.body
+    );
+
+    const cancelTargetStaff = await request(orderApp.app).post('/api/orders').send(validOrderPayload);
+    const cancelIdStaff = cancelTargetStaff.body.id as number;
+
+    const staffBlockedPaid = await request(orderApp.app)
+      .patch(`/api/staff/orders/${cancelIdStaff}/status`)
+      .set('Cookie', validStaffCookie)
+      .send({ status: 'paid' });
+    expect(staffBlockedPaid.status).toBe(400);
+    assertMatchesOpenApiResponse(
+      spec,
+      '/api/staff/orders/{id}/status',
+      'patch',
+      400,
+      staffBlockedPaid.body
+    );
+
+    const staffCanceled = await request(orderApp.app)
+      .patch(`/api/staff/orders/${cancelIdStaff}/status`)
+      .set('Cookie', validStaffCookie)
+      .send({ status: 'canceled' });
+    expect(staffCanceled.status).toBe(200);
+    assertMatchesOpenApiResponse(
+      spec,
+      '/api/staff/orders/{id}/status',
+      'patch',
+      200,
+      staffCanceled.body
+    );
+
     const markPaidUnauth = await request(orderApp.app)
       .post(`/api/orders/${orderId}/mark-paid`)
       .send({ paymentReference: 'pi_drift' });
@@ -278,6 +396,34 @@ describe('OpenAPI Contract Drift Detection (all 4 microservices)', () => {
     });
     expect(sessionRes.status).toBe(201);
     assertMatchesOpenApiResponse(spec, '/api/payments/sessions', 'post', 201, sessionRes.body);
+
+    const sessionByCodeRes = await request(paymentApp.app).post('/api/payments/sessions').send({
+      trackingCode: 'BUM-2026-DRFT10'
+    });
+    expect(sessionByCodeRes.status).toBe(201);
+    assertMatchesOpenApiResponse(spec, '/api/payments/sessions', 'post', 201, sessionByCodeRes.body);
+
+    const missingBothRes = await request(paymentApp.app).post('/api/payments/sessions').send({});
+    expect(missingBothRes.status).toBe(400);
+    assertMatchesOpenApiResponse(spec, '/api/payments/sessions', 'post', 400, missingBothRes.body);
+
+    orderRecords.set(11, {
+      id: 11,
+      trackingCode: 'BUM-2026-CANC11',
+      status: 'canceled',
+      totalPriceRsd: 2500
+    });
+    const canceledOrderSession = await request(paymentApp.app).post('/api/payments/sessions').send({
+      trackingCode: 'BUM-2026-CANC11'
+    });
+    expect(canceledOrderSession.status).toBe(400);
+    assertMatchesOpenApiResponse(
+      spec,
+      '/api/payments/sessions',
+      'post',
+      400,
+      canceledOrderSession.body
+    );
 
     const badSession = await request(paymentApp.app).post('/api/payments/sessions').send({
       orderId: -1

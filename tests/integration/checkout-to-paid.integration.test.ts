@@ -174,4 +174,114 @@ describe('Integration: checkout -> catalog pricing -> ordered -> payment -> paid
     });
     expect(missingOrderRes.status).toBe(404);
   });
+
+  it('resumes payment via lowercase/padded trackingCode after failed payment without creating duplicate orders', async () => {
+    const orderRes = await fetch(`${cluster.urls.order}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(samplePayload)
+    });
+    expect(orderRes.status).toBe(201);
+    const order = (await orderRes.json()) as {
+      id: number;
+      trackingCode: string;
+      totalPriceRsd: number;
+    };
+
+    const firstSessionRes = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: order.id })
+    });
+    const firstSession = (await firstSessionRes.json()) as { paymentSessionId: string };
+
+    const failRes = await fetch(`${cluster.urls.payment}/api/payments/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paymentSessionId: firstSession.paymentSessionId, outcome: 'failed' })
+    });
+    expect(failRes.status).toBe(200);
+
+    // Malformed trackingCode -> 400
+    const badResumeRes = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackingCode: 'INVALID' })
+    });
+    expect(badResumeRes.status).toBe(400);
+
+    // Resume via normalized trackingCode -> 201 with authoritative amount and same trackingCode
+    const resumeSessionRes = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        trackingCode: `  ${order.trackingCode.toLowerCase()}  `,
+        amountRsd: 1
+      })
+    });
+    expect(resumeSessionRes.status).toBe(201);
+    const resumeSession = (await resumeSessionRes.json()) as {
+      paymentSessionId: string;
+      amountRsd: number;
+      trackingCode: string;
+    };
+    expect(resumeSession.amountRsd).toBe(order.totalPriceRsd);
+    expect(resumeSession.trackingCode).toBe(order.trackingCode);
+
+    const confirmRes = await fetch(`${cluster.urls.payment}/api/payments/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paymentSessionId: resumeSession.paymentSessionId, outcome: 'paid' })
+    });
+    expect(confirmRes.status).toBe(200);
+
+    const trackRes = await fetch(`${cluster.urls.order}/api/orders/track/${order.trackingCode}`);
+    const tracked = (await trackRes.json()) as { status: string };
+    expect(tracked.status).toBe('paid');
+
+    // Verify staff orders list holds strictly 1 record for this trackingCode
+    const loginRes = await fetch(`${cluster.urls.auth}/api/staff/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cluster.staffEmail, password: cluster.staffPassword })
+    });
+    const cookie = loginRes.headers.get('set-cookie')?.split(';')[0] ?? '';
+    const listRes = await fetch(`${cluster.urls.order}/api/staff/orders`, {
+      headers: { Cookie: cookie }
+    });
+    const listData = (await listRes.json()) as { orders: Array<{ trackingCode: string }> };
+    expect(listData.orders.filter((o) => o.trackingCode === order.trackingCode)).toHaveLength(1);
+  });
+
+  it('cancels an unpaid ordered order via customer tracking and rejects subsequent payment attempts (400)', async () => {
+    const orderRes = await fetch(`${cluster.urls.order}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(samplePayload)
+    });
+    expect(orderRes.status).toBe(201);
+    const order = (await orderRes.json()) as { id: number; trackingCode: string };
+
+    const cancelRes = await fetch(`${cluster.urls.order}/api/orders/track/${order.trackingCode}/cancel`, {
+      method: 'POST'
+    });
+    expect(cancelRes.status).toBe(200);
+    const canceled = (await cancelRes.json()) as { status: string; customer?: unknown };
+    expect(canceled.status).toBe('canceled');
+    expect(canceled.customer).toBeUndefined();
+
+    const payById = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: order.id })
+    });
+    expect(payById.status).toBe(400);
+
+    const payByCode = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackingCode: order.trackingCode })
+    });
+    expect(payByCode.status).toBe(400);
+  });
 });

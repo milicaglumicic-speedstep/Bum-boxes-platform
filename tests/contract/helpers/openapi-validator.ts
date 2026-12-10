@@ -48,7 +48,10 @@ export interface RegisteredRoute {
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const OPENAPI_PATH = path.resolve(__dirname, '../../../specs/001-bum-boxes-mvp/contracts/openapi.yaml');
+const OPENAPI_PATH = path.resolve(
+  __dirname,
+  '../../../specs/002-order-payment-resume-and-cancel/contracts/openapi.yaml'
+);
 
 export function loadOpenApiSpec(): OpenApiSpec {
   const raw = fs.readFileSync(OPENAPI_PATH, 'utf8');

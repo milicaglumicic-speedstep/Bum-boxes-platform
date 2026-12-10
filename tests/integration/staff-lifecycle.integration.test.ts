@@ -130,4 +130,71 @@ describe('Integration: auth-service <-> order-service sequential staff lifecycle
     });
     expect(listAfterLogout.status).toBe(401);
   });
+
+  it('blocks staff ordered -> paid bypass (400), allows staff ordered -> canceled (200), filters canceled, and blocks payment afterward (400)', async () => {
+    const orderRes = await fetch(`${cluster.urls.order}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        boxConfig: {
+          sizePreset: 'standard',
+          colorMode: 'single',
+          primaryColor: 'Crvena',
+          mechanism: 'combo',
+          sideFillingType: 'decor_2d',
+          sideDecorDescription: '4 fotografije',
+          centerGiftType: 'sweets',
+          centerSweetId: 'ferrero_rocher',
+          quantity: 1
+        },
+        customer: {
+          name: 'Ana Otkazivanje',
+          phone: '+38164999000',
+          email: 'ana.cancel@example.com',
+          address: 'Nemanjina 12',
+          city: 'Beograd',
+          postalCode: '11000'
+        }
+      })
+    });
+    expect(orderRes.status).toBe(201);
+    const order = (await orderRes.json()) as { id: number; trackingCode: string };
+
+    const loginRes = await fetch(`${cluster.urls.auth}/api/staff/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cluster.staffEmail, password: cluster.staffPassword })
+    });
+    const cookieHeader = loginRes.headers.get('set-cookie')?.split(';')[0] ?? '';
+
+    const staffMarkPaid = await fetch(`${cluster.urls.order}/api/staff/orders/${order.id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({ status: 'paid' })
+    });
+    expect(staffMarkPaid.status).toBe(400);
+
+    const cancelRes = await fetch(`${cluster.urls.order}/api/staff/orders/${order.id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({ status: 'canceled' })
+    });
+    expect(cancelRes.status).toBe(200);
+    const canceled = (await cancelRes.json()) as { status: string };
+    expect(canceled.status).toBe('canceled');
+
+    const filteredRes = await fetch(`${cluster.urls.order}/api/staff/orders?status=canceled`, {
+      headers: { Cookie: cookieHeader }
+    });
+    expect(filteredRes.status).toBe(200);
+    const filtered = (await filteredRes.json()) as { orders: Array<{ id: number; status: string }> };
+    expect(filtered.orders.some((o) => o.id === order.id && o.status === 'canceled')).toBe(true);
+
+    const sessionRes = await fetch(`${cluster.urls.payment}/api/payments/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackingCode: order.trackingCode })
+    });
+    expect(sessionRes.status).toBe(400);
+  });
 });

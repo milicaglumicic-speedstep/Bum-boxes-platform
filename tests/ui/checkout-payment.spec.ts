@@ -48,6 +48,18 @@ test.describe('US2: Checkout & Online Sandbox Payment', () => {
     await page.getByRole('button', { name: /Simuliraj odbijenu karticu/i }).click();
     await expect(page).toHaveURL(/\/potvrda/);
     await expect(page.getByText(/Plaćanje nije uspelo/i)).toBeVisible();
-    await expect(page.getByRole('link', { name: /Pokušaj ponovo/i })).toBeVisible();
+
+    const originalCode = (await page.getByTestId('tracking-code').innerText()).trim();
+    expect(originalCode).toMatch(/^BUM-\d{4}-[A-Z0-9]{6}$/);
+
+    // Clicking "Pokušaj ponovo" resumes payment for the SAME existing order
+    await page.getByRole('button', { name: /Pokušaj ponovo/i }).click();
+    await expect(page).toHaveURL(/\/placanje\/sandbox/);
+    expect(page.url()).toContain(`tracking_code=${originalCode}`);
+
+    await page.getByRole('button', { name: /Potvrdi plaćanje karticom/i }).click();
+    await expect(page).toHaveURL(/\/potvrda/);
+    await expect(page.getByText(/Plaćeno/i)).toBeVisible();
+    await expect(page.getByTestId('tracking-code')).toHaveText(originalCode);
   });
 });
