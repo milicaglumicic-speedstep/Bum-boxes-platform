@@ -1,4 +1,4 @@
-import type { OrderPaymentUpdateClient } from '../clients/order.client.js';
+import type { OrderPaymentUpdateClient, OrderStatus } from '../clients/order.client.js';
 import { AppError } from '../middleware/error-handler.js';
 import type { PaymentRepository, PaymentStatus } from '../repositories/payment.repository.js';
 import type { ConfirmPaymentInput, CreatePaymentSessionInput } from '../validation/payment.schema.js';
@@ -20,7 +20,10 @@ export class PaymentService {
     amountRsd: number;
     trackingCode: string;
   }> {
-    const order = await this.orderClient.getOrderForPayment(input.orderId);
+    const order =
+      input.orderId !== undefined
+        ? await this.orderClient.getOrderForPayment(input.orderId)
+        : await this.orderClient.getOrderForPaymentByCode(input.trackingCode as string);
     if (order.status !== 'ordered') {
       throw new AppError(
         400,
@@ -60,7 +63,7 @@ export class PaymentService {
     paymentSessionId: string;
     trackingCode: string;
     paymentStatus: PaymentStatus;
-    orderStatus: 'ordered' | 'paid' | 'created' | 'shipped';
+    orderStatus: OrderStatus;
   }> {
     const existing = this.paymentRepo.findBySessionId(input.paymentSessionId);
     if (!existing) {

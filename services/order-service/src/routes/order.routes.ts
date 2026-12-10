@@ -41,6 +41,44 @@ export function createOrderRouter(orderService: OrderService, internalServiceKey
     }
   });
 
+  router.post('/orders/track/:trackingCode/cancel', (req, res, next) => {
+    try {
+      const parsed = trackingCodeSchema.safeParse(req.params.trackingCode);
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message ?? 'Neispravan kod za praćenje.'
+        );
+      }
+      const canceled = orderService.cancelTrackedOrder(parsed.data);
+      res.status(200).json(canceled);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get(
+    '/orders/internal/by-code/:trackingCode',
+    requireInternalServiceKey(internalServiceKey),
+    (req, res, next) => {
+      try {
+        const parsed = trackingCodeSchema.safeParse(req.params.trackingCode);
+        if (!parsed.success) {
+          throw new AppError(
+            400,
+            'VALIDATION_ERROR',
+            parsed.error.issues[0]?.message ?? 'Neispravan kod za praćenje.'
+          );
+        }
+        const order = orderService.getInternalOrderByCode(parsed.data);
+        res.status(200).json(order);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.get(
     '/orders/internal/:id',
     requireInternalServiceKey(internalServiceKey),

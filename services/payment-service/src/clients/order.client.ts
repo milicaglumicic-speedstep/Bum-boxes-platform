@@ -1,6 +1,6 @@
 import { AppError } from '../middleware/error-handler.js';
 
-export type OrderStatus = 'ordered' | 'paid' | 'created' | 'shipped';
+export type OrderStatus = 'ordered' | 'paid' | 'created' | 'shipped' | 'canceled';
 
 export interface InternalOrderForPayment {
   id: number;
@@ -11,6 +11,7 @@ export interface InternalOrderForPayment {
 
 export interface OrderPaymentUpdateClient {
   getOrderForPayment(orderId: number): Promise<InternalOrderForPayment>;
+  getOrderForPaymentByCode(trackingCode: string): Promise<InternalOrderForPayment>;
   markOrderPaid(orderId: number, paymentReference: string): Promise<{ status: OrderStatus }>;
 }
 
@@ -20,10 +21,10 @@ export class HttpOrderClient implements OrderPaymentUpdateClient {
     private readonly internalServiceKey: string
   ) {}
 
-  async getOrderForPayment(orderId: number): Promise<InternalOrderForPayment> {
+  private async fetchInternalOrder(path: string, fallbackOrderId?: number): Promise<InternalOrderForPayment> {
     let response: Response;
     try {
-      response = await fetch(`${this.orderServiceUrl}/api/orders/internal/${orderId}`, {
+      response = await fetch(`${this.orderServiceUrl}${path}`, {
         method: 'GET',
         headers: {
           'x-internal-service-key': this.internalServiceKey
@@ -41,7 +42,13 @@ export class HttpOrderClient implements OrderPaymentUpdateClient {
       error?: { code: string; message: string };
     };
 
-    if (!response.ok || typeof payload.totalPriceRsd !== 'number' || !payload.trackingCode || !payload.status) {
+    if (
+      !response.ok ||
+      typeof payload.totalPriceRsd !== 'number' ||
+      !payload.trackingCode ||
+      !payload.status ||
+      typeof (payload.id ?? fallbackOrderId) !== 'number'
+    ) {
       throw new AppError(
         response.status,
         payload.error?.code ?? 'ORDER_LOOKUP_FAILED',
@@ -50,11 +57,20 @@ export class HttpOrderClient implements OrderPaymentUpdateClient {
     }
 
     return {
-      id: payload.id ?? orderId,
+      id: (payload.id ?? fallbackOrderId) as number,
       trackingCode: payload.trackingCode,
       status: payload.status,
       totalPriceRsd: payload.totalPriceRsd
     };
+  }
+
+  async getOrderForPayment(orderId: number): Promise<InternalOrderForPayment> {
+    return this.fetchInternalOrder(`/api/orders/internal/${orderId}`, orderId);
+  }
+
+  async getOrderForPaymentByCode(trackingCode: string): Promise<InternalOrderForPayment> {
+    const normalized = trackingCode.trim().toUpperCase();
+    return this.fetchInternalOrder(`/api/orders/internal/by-code/${encodeURIComponent(normalized)}`);
   }
 
   async markOrderPaid(orderId: number, paymentReference: string): Promise<{ status: OrderStatus }> {

@@ -23,7 +23,7 @@ export const markOrderPaidSchema = z.object({
 export const updateOrderStatusSchema = z.object({
   status: z.enum(ORDER_STATUSES, {
     errorMap: () => ({
-      message: 'Status mora biti jedan od: ordered, paid, created, shipped.'
+      message: 'Status mora biti jedan od: ordered, paid, created, shipped, canceled.'
     })
   })
 });

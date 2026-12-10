@@ -27,7 +27,7 @@ export function createStaffOrderRouter(
           throw new AppError(
             400,
             'VALIDATION_ERROR',
-            'Filter statusa mora biti jedan od: ordered, paid, created, shipped.'
+            'Filter statusa mora biti jedan od: ordered, paid, created, shipped, canceled.'
           );
         }
         statusFilter = rawStatus;

@@ -1,6 +1,11 @@
 import crypto from 'node:crypto';
 import type { CatalogClient } from '../clients/catalog.client.js';
-import { canTransitionOrderStatus, type OrderStatus } from '../domain/order-state.js';
+import {
+  canCancelOrder,
+  canStaffTransitionOrderStatus,
+  canTransitionOrderStatus,
+  type OrderStatus
+} from '../domain/order-state.js';
 import { AppError } from '../middleware/error-handler.js';
 import type { OrderRepository, OrderRow } from '../repositories/order.repository.js';
 import type { BoxConfigurationInput } from '../validation/box-config.schema.js';
@@ -122,6 +127,26 @@ export class OrderService {
     return toTrackedOrderDto(row);
   }
 
+  cancelTrackedOrder(trackingCode: string): TrackedOrderDto {
+    const normalized = trackingCode.trim().toUpperCase();
+    const existing = this.orderRepo.findByTrackingCode(normalized);
+    if (!existing) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Porudžbina sa unetim kodom nije pronađena.');
+    }
+    if (!canCancelOrder(existing.status)) {
+      throw new AppError(
+        400,
+        'INVALID_STATE_TRANSITION',
+        `Porudžbinu u statusu '${existing.status}' nije moguće otkazati. Otkazivanje je dozvoljeno samo pre plaćanja ('ordered').`
+      );
+    }
+    const updated = this.orderRepo.updateStatus(existing.id, 'canceled', new Date().toISOString());
+    if (!updated) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Porudžbina sa unetim kodom nije pronađena.');
+    }
+    return toTrackedOrderDto(updated);
+  }
+
   markOrderPaid(id: number, paymentReference: string): TrackedOrderDto {
     const existing = this.orderRepo.findById(id);
     if (!existing) {
@@ -175,16 +200,35 @@ export class OrderService {
     };
   }
 
+  getInternalOrderByCode(trackingCode: string): {
+    id: number;
+    trackingCode: string;
+    status: OrderStatus;
+    totalPriceRsd: number;
+  } {
+    const normalized = trackingCode.trim().toUpperCase();
+    const row = this.orderRepo.findByTrackingCode(normalized);
+    if (!row) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Porudžbina sa unetim kodom nije pronađena.');
+    }
+    return {
+      id: row.id,
+      trackingCode: row.tracking_code,
+      status: row.status,
+      totalPriceRsd: row.total_price_rsd
+    };
+  }
+
   updateOrderStatus(id: number, targetStatus: OrderStatus): StaffOrderDto {
     const existing = this.orderRepo.findById(id);
     if (!existing) {
       throw new AppError(404, 'ORDER_NOT_FOUND', 'Porudžbina nije pronađena.');
     }
-    if (!canTransitionOrderStatus(existing.status, targetStatus)) {
+    if (!canStaffTransitionOrderStatus(existing.status, targetStatus)) {
       throw new AppError(
         400,
         'INVALID_STATE_TRANSITION',
-        `Nedozvoljen prelaz statusa iz '${existing.status}' u '${targetStatus}'. Dozvoljeni redosled: ordered → paid → created → shipped.`
+        `Nedozvoljen prelaz statusa radionice iz '${existing.status}' u '${targetStatus}'. Dozvoljeni prelazi: ordered → canceled, paid → created → shipped.`
       );
     }
     const updated = this.orderRepo.updateStatus(id, targetStatus, new Date().toISOString());

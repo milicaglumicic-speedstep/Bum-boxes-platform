@@ -9,13 +9,23 @@ describe('payment-service API contract', () => {
   const mockOrders = new Map<number, InternalOrderForPayment>([
     [1, { id: 1, trackingCode: 'BUM-2026-ABC123', status: 'ordered', totalPriceRsd: 2450 }],
     [2, { id: 2, trackingCode: 'BUM-2026-DEF456', status: 'ordered', totalPriceRsd: 4100 }],
-    [3, { id: 3, trackingCode: 'BUM-2026-PAID01', status: 'paid', totalPriceRsd: 3200 }]
+    [3, { id: 3, trackingCode: 'BUM-2026-PAID01', status: 'paid', totalPriceRsd: 3200 }],
+    [4, { id: 4, trackingCode: 'BUM-2026-CANC01', status: 'canceled', totalPriceRsd: 2800 }]
   ]);
 
   const mockGetOrderForPayment = vi.fn(async (orderId: number) => {
     const found = mockOrders.get(orderId);
     if (!found) {
       throw new AppError(404, 'ORDER_NOT_FOUND', 'Porudžbina nije pronađena.');
+    }
+    return found;
+  });
+
+  const mockGetOrderForPaymentByCode = vi.fn(async (trackingCode: string) => {
+    const normalized = trackingCode.trim().toUpperCase();
+    const found = [...mockOrders.values()].find((o) => o.trackingCode === normalized);
+    if (!found) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Porudžbina sa unetim kodom nije pronađena.');
     }
     return found;
   });
@@ -28,6 +38,7 @@ describe('payment-service API contract', () => {
       paymentProvider: 'mock',
       orderClientOverride: {
         getOrderForPayment: mockGetOrderForPayment,
+        getOrderForPaymentByCode: mockGetOrderForPaymentByCode,
         markOrderPaid: mockMarkOrderPaid
       }
     });
@@ -71,6 +82,45 @@ describe('payment-service API contract', () => {
     });
     expect(alreadyPaid.status).toBe(400);
     expect(alreadyPaid.body.error.code).toBe('INVALID_ORDER_STATE');
+  });
+
+  it('POST /api/payments/sessions resumes payment by trackingCode (normalized, authoritative amount) and rejects invalid/paid/canceled/missing codes', async () => {
+    const resumed = await request(instance.app).post('/api/payments/sessions').send({
+      trackingCode: '  bum-2026-abc123  ',
+      amountRsd: 1
+    });
+    expect(resumed.status).toBe(201);
+    expect(resumed.body.amountRsd).toBe(2450);
+    expect(resumed.body.trackingCode).toBe('BUM-2026-ABC123');
+    expect(resumed.body.checkoutUrl).toContain('amount_rsd=2450');
+
+    const missingBoth = await request(instance.app).post('/api/payments/sessions').send({});
+    expect(missingBoth.status).toBe(400);
+    expect(missingBoth.body.error.code).toBe('VALIDATION_ERROR');
+
+    const malformed = await request(instance.app).post('/api/payments/sessions').send({
+      trackingCode: 'BAD-FORMAT'
+    });
+    expect(malformed.status).toBe(400);
+    expect(malformed.body.error.code).toBe('VALIDATION_ERROR');
+
+    const paidByCode = await request(instance.app).post('/api/payments/sessions').send({
+      trackingCode: 'BUM-2026-PAID01'
+    });
+    expect(paidByCode.status).toBe(400);
+    expect(paidByCode.body.error.code).toBe('INVALID_ORDER_STATE');
+
+    const canceledByCode = await request(instance.app).post('/api/payments/sessions').send({
+      trackingCode: 'BUM-2026-CANC01'
+    });
+    expect(canceledByCode.status).toBe(400);
+    expect(canceledByCode.body.error.code).toBe('INVALID_ORDER_STATE');
+
+    const unknownByCode = await request(instance.app).post('/api/payments/sessions').send({
+      trackingCode: 'BUM-2026-ZZZZZZ'
+    });
+    expect(unknownByCode.status).toBe(404);
+    expect(unknownByCode.body.error.code).toBe('ORDER_NOT_FOUND');
   });
 
   it('POST /api/payments/confirm marks session paid and is idempotent (200)', async () => {

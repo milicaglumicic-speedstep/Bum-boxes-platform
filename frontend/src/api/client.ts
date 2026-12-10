@@ -24,7 +24,7 @@ export class ApiClientError extends Error {
   }
 }
 
-export type OrderStatus = 'ordered' | 'paid' | 'created' | 'shipped';
+export type OrderStatus = 'ordered' | 'paid' | 'created' | 'shipped' | 'canceled';
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'canceled';
 
 export interface BoxConfiguration {
@@ -174,10 +174,18 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ boxConfig, customer })
     }),
-  createPaymentSession: (orderId: number, trackingCode: string, amountRsd: number) =>
+  createPaymentSession: (input: {
+    orderId?: number;
+    trackingCode?: string;
+    amountRsd?: number;
+  }) =>
     request<PaymentSessionResponse>('/api/payments/sessions', {
       method: 'POST',
-      body: JSON.stringify({ orderId, trackingCode, amountRsd })
+      body: JSON.stringify({
+        ...(input.orderId !== undefined ? { orderId: input.orderId } : {}),
+        ...(input.trackingCode !== undefined ? { trackingCode: input.trackingCode } : {}),
+        ...(input.amountRsd !== undefined ? { amountRsd: input.amountRsd } : {})
+      })
     }),
   confirmPayment: (paymentSessionId: string, outcome?: 'paid' | 'failed' | 'canceled') =>
     request<PaymentConfirmResponse>('/api/payments/confirm', {
@@ -186,6 +194,10 @@ export const apiClient = {
     }),
   trackOrder: (trackingCode: string) =>
     request<TrackedOrder>(`/api/orders/track/${encodeURIComponent(trackingCode.trim())}`),
+  cancelTrackedOrder: (trackingCode: string) =>
+    request<TrackedOrder>(`/api/orders/track/${encodeURIComponent(trackingCode.trim())}/cancel`, {
+      method: 'POST'
+    }),
   staffLogin: (email: string, password: string) =>
     request<{ user: StaffUser }>('/api/staff/auth/login', {
       method: 'POST',

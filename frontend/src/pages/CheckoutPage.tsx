@@ -57,11 +57,11 @@ export function CheckoutPage() {
 
     try {
       const order = await apiClient.createOrder(cleanConfigPayload(config), customer);
-      const session = await apiClient.createPaymentSession(
-        order.id,
-        order.trackingCode,
-        order.totalPriceRsd
-      );
+      const session = await apiClient.createPaymentSession({
+        orderId: order.id,
+        trackingCode: order.trackingCode,
+        amountRsd: order.totalPriceRsd
+      });
 
       if (session.provider === 'mock') {
         const url = new URL(session.checkoutUrl);
